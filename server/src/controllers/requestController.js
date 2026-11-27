@@ -8,9 +8,15 @@ try {
   console.error('SMS notification service is unavailable; continuing without SMS alerts:', error.message);
 }
 
-const getUploadedFileUrl = (file) => (
-  file?.path?.startsWith('http') ? file.path : file ? `/uploads/${file.filename}` : ''
-);
+// Get uploaded file URL - prefers ImageKit URL from middleware, falls back to local path
+const getUploadedFileUrl = (file, uploadedMedia, fieldName) => {
+  // If middleware processed and uploaded to ImageKit, use that URL
+  if (uploadedMedia && uploadedMedia[fieldName]) {
+    return uploadedMedia[fieldName];
+  }
+  // Fallback to local path
+  return file?.path?.startsWith('http') ? file.path : file ? `/uploads/${file.filename}` : '';
+};
 
 const createRequestWithUniqueId = async (requestData) => {
   while (true) {
@@ -76,8 +82,9 @@ exports.createRequest = async (req, res) => {
     }
     
     const files = req.files || {};
-    const photo = getUploadedFileUrl(files.photo?.[0]);
-    const video = getUploadedFileUrl(files.video?.[0]);
+    const uploadedMedia = req.uploadedMedia || {};
+    const photo = getUploadedFileUrl(files.photo?.[0], uploadedMedia, 'photo');
+    const video = getUploadedFileUrl(files.video?.[0], uploadedMedia, 'video');
 
     const savedRequest = await createRequestWithUniqueId({
       category,
@@ -129,20 +136,21 @@ exports.updateRequestStatus = async (req, res) => {
     if (assignedMobile) updateData.assignedMobile = assignedMobile;
     if (remarks) updateData.remarks = remarks;
     const files = req.files || {};
+    const uploadedMedia = req.uploadedMedia || {};
     if (files.photo?.[0]) {
-      updateData.photo = getUploadedFileUrl(files.photo[0]);
+      updateData.photo = getUploadedFileUrl(files.photo[0], uploadedMedia, 'photo');
     }
     if (files.video?.[0]) {
-      updateData.video = getUploadedFileUrl(files.video[0]);
+      updateData.video = getUploadedFileUrl(files.video[0], uploadedMedia, 'video');
     }
     if (files.completionPhoto?.[0]) {
-      updateData.completionPhoto = getUploadedFileUrl(files.completionPhoto[0]);
+      updateData.completionPhoto = getUploadedFileUrl(files.completionPhoto[0], uploadedMedia, 'completionPhoto');
     }
     if (files.progressVideo?.[0]) {
-      updateData.progressVideo = getUploadedFileUrl(files.progressVideo[0]);
+      updateData.progressVideo = getUploadedFileUrl(files.progressVideo[0], uploadedMedia, 'progressVideo');
     }
     if (files.completionVideo?.[0]) {
-      updateData.completionVideo = getUploadedFileUrl(files.completionVideo[0]);
+      updateData.completionVideo = getUploadedFileUrl(files.completionVideo[0], uploadedMedia, 'completionVideo');
     }
     if (status === 'Completed') {
       if (!files.completionPhoto?.[0] || !files.completionVideo?.[0]) {
@@ -173,13 +181,14 @@ exports.updateRequestStatus = async (req, res) => {
 exports.uploadProgressVideo = async (req, res) => {
   try {
     const video = req.files?.progressVideo?.[0];
+    const uploadedMedia = req.uploadedMedia || {};
     if (!video) {
       return res.status(400).json({ success: false, error: 'Select a work-in-progress video to upload.' });
     }
 
     const updatedRequest = await MaintenanceRequest.findOneAndUpdate(
       { _id: req.params.id, status: 'In Progress' },
-      { progressVideo: getUploadedFileUrl(video) },
+      { progressVideo: getUploadedFileUrl(video, uploadedMedia, 'progressVideo') },
       { new: true }
     );
 

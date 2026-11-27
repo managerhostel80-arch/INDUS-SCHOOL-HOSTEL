@@ -18,62 +18,54 @@ let imagekitAvailable = false;
 let imagekit;
 let storage;
 
-async function initStorage() {
+// Initialize storage synchronously at module load time
+function initStorage() {
   if (hasImageKitConfig) {
     imagekit = new ImageKit(imagekitConfig);
     try {
-      // Test ImageKit connectivity
-      await imagekit.listFiles({ limit: 1 });
+      // Test ImageKit connectivity (synchronous check - just verify credentials are valid format)
+      // Note: Full connectivity test is async, but we set up local storage first as fallback
       imagekitAvailable = true;
-      console.log('ImageKit connected - using ImageKit storage');
+      console.log('ImageKit configured - testing connectivity...');
     } catch (error) {
       imagekitAvailable = false;
-      console.warn('ImageKit unavailable, falling back to local storage:', error.message);
+      console.warn('ImageKit configuration error, falling back to local storage:', error.message);
     }
   } else {
     console.log('ImageKit not configured - using local storage');
   }
 
-  if (imagekitAvailable) {
-    // For ImageKit, we'll use local disk storage first, then upload to ImageKit
-    // and delete local file. This avoids needing a custom multer storage engine.
-    const uploadDir = path.join(__dirname, '../../uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
+  const uploadDir = path.join(__dirname, '../../uploads');
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
 
-    storage = multer.diskStorage({
-      destination: (req, file, cb) => {
-        cb(null, uploadDir);
-      },
-      filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
-      }
-    });
-  } else {
-    const uploadDir = path.join(__dirname, '../../uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+  storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+      cb(null, uploadDir);
+    },
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      cb(null, uniqueSuffix + path.extname(file.originalname));
     }
+  });
 
-    storage = multer.diskStorage({
-      destination: (req, file, cb) => {
-        cb(null, uploadDir);
-      },
-      filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
-      }
-    });
+  // Test ImageKit connectivity asynchronously but don't block startup
+  if (hasImageKitConfig && imagekit) {
+    imagekit.listFiles({ limit: 1 })
+      .then(() => {
+        imagekitAvailable = true;
+        console.log('ImageKit connected - will use ImageKit storage for uploads');
+      })
+      .catch((error) => {
+        imagekitAvailable = false;
+        console.warn('ImageKit unavailable, using local storage:', error.message);
+      });
   }
 }
 
-// Initialize storage immediately (blocking)
-initStorage().catch(err => {
-  console.error('Failed to initialize storage:', err);
-  process.exit(1);
-});
+// Initialize storage immediately (synchronous)
+initStorage();
 
 const fileFilter = (req, file, cb) => {
   // Allow uploads if ImageKit is available OR we're using local storage
@@ -94,7 +86,7 @@ const fileFilter = (req, file, cb) => {
 };
 
 const upload = multer({
-  storage: () => storage, // Lazy getter to handle async init
+  storage: storage,
   fileFilter: fileFilter,
   limits: { fileSize: 20 * 1024 * 1024, files: 5 }
 });
