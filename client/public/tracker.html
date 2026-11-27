@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Montessori Indus Master Tracking</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        .table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+        .table-scroll::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .table-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans p-4 md:p-8" onload="initApp()">
+
+    <div class="max-w-7xl mx-auto bg-white p-6 md:p-10 rounded-xl shadow-lg border-t-4 border-blue-700">
+        <header class="text-center mb-10 border-b pb-6">
+            <h1 class="text-4xl font-extrabold text-blue-800 tracking-tight">Montessori Indus Residential School</h1>
+            <h2 class="text-2xl text-gray-600 mt-2 font-medium">Master Year Plan & Workload Tracker</h2>
+        </header>
+
+        <div class="flex flex-wrap justify-center gap-3 mb-8">
+            <button onclick="switchTab('register')" id="btn-register" class="px-6 py-3 bg-blue-700 text-white rounded-lg font-bold transition shadow-md">1. 📋 Register Teacher</button>
+            <button onclick="switchTab('upload')" id="btn-upload" class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-bold transition shadow-sm">2. 📁 Upload Plan</button>
+            <button onclick="switchTab('dashboard')" id="btn-dashboard" class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-bold transition shadow-sm">3. 📊 Dashboard & Tracking</button>
+            <button onclick="switchTab('teacherEdit')" id="btn-teacherEdit" class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-bold transition shadow-sm">4. ✏️ Edit Existing Plan</button>
+        </div>
+
+        <div id="register-section" class="block">
+            <h3 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">Step 1: Register Teacher & Workload</h3>
+            
+            <form id="registrationForm" class="space-y-8 bg-white p-6 rounded-lg border shadow-sm mt-4">
+                <div>
+                    <label class="block font-bold mb-2 text-gray-700 text-lg">Teacher Name</label>
+                    <input type="text" id="teacherName" placeholder="e.g., CP Harish" required class="w-full md:w-1/2 border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold">
+                </div>
+                
+                <div>
+                    <h4 class="font-bold text-gray-700 mb-2 text-lg">Workload Assignments</h4>
+                    <p class="text-sm text-gray-500 mb-4">Select the Block and Subject, then check all the classes taught for that combination.</p>
+                    
+                    <div id="assignments-container" class="space-y-4">
+                        <div class="assignment-row bg-gray-50 p-5 border rounded-lg shadow-inner relative">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 text-gray-700">Block Name</label>
+                                    <select required class="t-block w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
+                                        <option value="" disabled selected>Select Block</option>
+                                        <option value="ISAP">ISAP</option>
+                                        <option value="ISAP G">ISAP G</option>
+                                        <option value="LB">LB</option>
+                                        <option value="CBT">CBT</option>
+                                        <option value="LG">LG</option>
+                                        <option value="IT">IT</option>
+                                        <option value="IE">IE</option>
+                                        <option value="PRIMARY">PRIMARY</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1 text-gray-700">Subject</label>
+                                    <select required class="t-subject w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
+                                        <option value="" disabled selected>Select Subject</option>
+                                        <option value="TELUGU">TELUGU</option>
+                                        <option value="ENGLISH">ENGLISH</option>
+                                        <option value="HINDI">HINDI</option>
+                                        <option value="MATHS">MATHS</option>
+                                        <option value="PHYSICS">PHYSICS</option>
+                                        <option value="CHEMISTRY">CHEMISTRY</option>
+                                        <option value="BIOLOGY">BIOLOGY</option>
+                                        <option value="SOCIAL SCIENCE">SOCIAL SCIENCE</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold mb-2 text-gray-700 border-b pb-1">Select Classes</label>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mt-2">
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 1" class="t-class w-4 h-4 text-blue-600 mr-2"> G 1</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 2" class="t-class w-4 h-4 text-blue-600 mr-2"> G 2</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 3" class="t-class w-4 h-4 text-blue-600 mr-2"> G 3</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 4" class="t-class w-4 h-4 text-blue-600 mr-2"> G 4</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 5" class="t-class w-4 h-4 text-blue-600 mr-2"> G 5</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 6" class="t-class w-4 h-4 text-blue-600 mr-2"> G 6</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 7" class="t-class w-4 h-4 text-blue-600 mr-2"> G 7</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 8" class="t-class w-4 h-4 text-blue-600 mr-2"> G 8</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 9" class="t-class w-4 h-4 text-blue-600 mr-2"> G 9</label>
+                                    <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 10" class="t-class w-4 h-4 text-blue-600 mr-2"> G 10</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addAssignmentRow()" class="mt-4 px-4 py-2 bg-blue-100 text-blue-700 font-bold rounded hover:bg-blue-200 transition shadow-sm">
+                        + Add Another Block / Subject
+                    </button>
+                </div>
+
+                <button type="submit" class="w-full bg-blue-600 text-white py-4 rounded-lg hover:bg-blue-700 font-extrabold text-xl shadow-md transition">Save Teacher Profile</button>
+            </form>
+            <div id="registerMsg" class="mt-4 text-center font-bold text-green-600 hidden bg-green-100 p-3 rounded-lg border border-green-300">Teacher profile registered successfully!</div>
+        </div>
+
+        <div id="upload-section" class="hidden max-w-6xl mx-auto">
+            <h3 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">Step 2: Upload New Lesson Plan</h3>
+            
+            <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 mb-6 text-sm text-gray-700">
+                <strong>Instructions:</strong> Select a teacher, choose the Block, and the specific Subject. Then upload the Excel file(s) for that combination.
+            </div>
+
+            <div class="space-y-6 bg-white p-6 rounded-lg border shadow-sm">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block font-bold mb-2 text-gray-700 text-lg">Select Teacher</label>
+                        <select id="uploadTeacherSelect" onchange="populateUploadBlocks()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold cursor-pointer"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-2 text-gray-700 text-lg">Select Block</label>
+                        <select id="uploadBlockSelect" onchange="populateUploadSubjects()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold cursor-pointer">
+                            <option value="" disabled selected>-- Choose Block --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-2 text-gray-700 text-lg">Select Subject</label>
+                        <select id="uploadSubjectSelect" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold cursor-pointer">
+                            <option value="" disabled selected>-- Choose Subject --</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="border-t pt-4">
+                    <label class="block font-bold mb-2 text-gray-700 text-lg">Select Excel Files</label>
+                    <input type="file" id="excelFile" accept=".xlsx, .xls" multiple class="w-full border p-3 rounded-lg bg-gray-50 cursor-pointer file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-800 hover:file:bg-blue-200">
+                </div>
+
+                <div id="previewContainer" class="hidden mt-6">
+                    <h4 class="font-bold text-gray-800 mb-2">Preview & Edit Data</h4>
+                    <div class="table-scroll overflow-x-auto max-h-96 border rounded-lg shadow-inner">
+                        <table class="min-w-full bg-white text-left" id="editTable">
+                            <thead class="bg-gray-800 text-white sticky top-0 z-10">
+                                <tr>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Block</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Subject</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Month</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">NCERT Syllabus</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Assessments</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">NEET Syllabus</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="editTableBody" class="divide-y text-gray-700"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="flex gap-4 mt-6">
+                        <button id="savePlanBtn" class="flex-1 bg-green-600 text-white py-4 rounded-lg hover:bg-green-700 font-extrabold text-xl shadow-md transition">Save & Attach Plan</button>
+                        <button id="clearPlanBtn" class="px-6 bg-red-500 text-white rounded-lg hover:bg-red-600 font-bold shadow-md transition">Clear Data</button>
+                    </div>
+                </div>
+            </div>
+            <div id="uploadMsg" class="mt-4 text-center font-bold text-green-600 hidden bg-green-100 p-3 rounded-lg border border-green-300">Lesson plan successfully attached!</div>
+        </div>
+
+        <div id="dashboard-section" class="hidden">
+            <div class="mb-8 flex flex-col md:flex-row gap-4 items-center bg-white p-5 rounded-lg border shadow-sm">
+                <div class="w-full md:w-1/3">
+                    <label class="block font-bold text-gray-700 text-sm mb-1">Select Teacher:</label>
+                    <select id="dashboardTeacherSelect" onchange="populateDashboardBlocks()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 font-semibold text-lg cursor-pointer bg-gray-50">
+                        <option value="" disabled selected>-- Choose a Teacher --</option>
+                    </select>
+                </div>
+                <div class="w-full md:w-1/3">
+                    <label class="block font-bold text-gray-700 text-sm mb-1">Filter by Block:</label>
+                    <select id="dashboardBlockSelect" onchange="renderTeacherData()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 font-semibold text-lg cursor-pointer bg-gray-50">
+                        <option value="All">All Blocks</option>
+                    </select>
+                </div>
+                <div class="flex-grow"></div>
+                <div class="w-full md:w-auto mt-4 md:mt-0 pt-2">
+                    <button onclick="exportToExcel()" class="w-full px-6 py-3 bg-gray-800 text-white font-bold rounded-lg hover:bg-gray-900 transition shadow">📥 Export Filtered Excel</button>
+                </div>
+            </div>
+
+            <div id="teacher-dashboard-content" class="hidden">
+                <div class="mb-8 bg-blue-50 p-6 rounded-lg border border-blue-200 shadow-sm">
+                    <h3 class="text-xl font-bold text-blue-900 mb-3" id="workloadHeader">Teacher Workload Profile</h3>
+                    <div id="workloadDisplay" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white border-l-8 border-blue-500 p-6 rounded-lg shadow-md">
+                        <h4 class="text-gray-500 font-bold uppercase tracking-wider text-sm">Filtered Lessons</h4>
+                        <p id="stat-total" class="text-4xl font-extrabold text-blue-900 mt-2">0</p>
+                    </div>
+                    <div class="bg-white border-l-8 border-yellow-400 p-6 rounded-lg shadow-md">
+                        <h4 class="text-gray-500 font-bold uppercase tracking-wider text-sm">Pending Status</h4>
+                        <p id="stat-pending" class="text-4xl font-extrabold text-yellow-600 mt-2">0</p>
+                    </div>
+                    <div class="bg-white border-l-8 border-green-500 p-6 rounded-lg shadow-md">
+                        <h4 class="text-gray-500 font-bold uppercase tracking-wider text-sm">Completed Status</h4>
+                        <p id="stat-completed" class="text-4xl font-extrabold text-green-600 mt-2">0</p>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto shadow-lg rounded-lg border border-gray-200">
+                    <table class="min-w-full bg-white text-left" id="planTable">
+                        <thead class="bg-gray-800 text-white">
+                            <tr>
+                                <th class="py-4 px-6 font-semibold">Block</th>
+                                <th class="py-4 px-6 font-semibold">Subject</th>
+                                <th class="py-4 px-6 font-semibold">Month</th>
+                                <th class="py-4 px-6 font-semibold">NCERT Syllabus</th>
+                                <th class="py-4 px-6 font-semibold">Assessments</th>
+                                <th class="py-4 px-6 font-semibold">NEET Syllabus</th>
+                                <th class="py-4 px-6 font-semibold">Track Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="planTableBody" class="divide-y text-gray-700"></tbody>
+                    </table>
+                </div>
+                
+                <div id="noPlanMsg" class="hidden text-center py-10 bg-yellow-50 text-yellow-800 rounded-lg border border-yellow-200 font-semibold mt-6">
+                    No lesson plans found.
+                </div>
+            </div>
+
+            <div id="noDataMsg" class="text-center py-16 bg-white rounded-lg border shadow-sm text-gray-500 font-semibold text-xl">
+                👆 Select a teacher to track their plan.
+            </div>
+        </div>
+
+        <div id="teacherEdit-section" class="hidden max-w-6xl mx-auto">
+            <h3 class="text-2xl font-bold mb-4 text-gray-800 border-b pb-2">Step 4: Edit Existing Lesson Plan</h3>
+            
+            <div class="bg-yellow-50 p-4 rounded-lg border border-yellow-200 mb-6 text-sm text-gray-700">
+                <strong>Instructions:</strong> Use this tab to fix typos or adjust a syllabus for an already uploaded plan. Select the Teacher, Block, and Subject to load the data.
+            </div>
+
+            <div class="space-y-6 bg-white p-6 rounded-lg border shadow-sm">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block font-bold mb-2 text-gray-700 text-lg">Select Teacher</label>
+                        <select id="editTeacherSelect" onchange="populateEditBlocks()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold cursor-pointer"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-2 text-gray-700 text-lg">Select Block</label>
+                        <select id="editBlockSelect" onchange="populateEditSubjects()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold cursor-pointer">
+                            <option value="" disabled selected>-- Choose Teacher First --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-2 text-gray-700 text-lg">Select Subject</label>
+                        <select id="editSubjectSelect" onchange="loadPlanForEdit()" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 bg-gray-50 font-semibold cursor-pointer">
+                            <option value="" disabled selected>-- Choose Block First --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="existingPlanContainer" class="hidden mt-6">
+                    <h4 class="font-bold text-gray-800 mb-2">Modify Data & Save</h4>
+                    <div class="table-scroll overflow-x-auto max-h-[500px] border rounded-lg shadow-inner">
+                        <table class="min-w-full bg-white text-left">
+                            <thead class="bg-gray-800 text-white sticky top-0 z-10">
+                                <tr>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Month</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">NCERT Syllabus</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Assessments</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">NEET Syllabus</th>
+                                    <th class="py-3 px-4 font-semibold whitespace-nowrap">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="existingPlanBody" class="divide-y text-gray-700"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-6">
+                        <button onclick="saveEditedPlan()" class="w-full bg-blue-600 text-white py-4 rounded-lg hover:bg-blue-700 font-extrabold text-xl shadow-md transition">Save Updates to Database</button>
+                    </div>
+                </div>
+                
+                <div id="noEditDataMsg" class="hidden text-center py-10 bg-gray-50 text-gray-500 rounded-lg border font-semibold mt-6">
+                    No plan has been uploaded for this Block/Subject combination yet.
+                </div>
+            </div>
+            <div id="editSuccessMsg" class="mt-4 text-center font-bold text-green-600 hidden bg-green-100 p-3 rounded-lg border border-green-300">Updates saved successfully!</div>
+        </div>
+
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'montessoriMasterDB_V5'; 
+        const API_URL = "http://localhost:5000/api";
+        
+        let stagedPlanData = []; 
+
+        function initApp() {
+            populateTeacherDropdowns();
+        }
+
+        function switchTab(tab) {
+            document.getElementById('register-section').style.display = 'none';
+            document.getElementById('upload-section').style.display = 'none';
+            document.getElementById('dashboard-section').style.display = 'none';
+            document.getElementById('teacherEdit-section').style.display = 'none';
+            
+            ['btn-register', 'btn-upload', 'btn-dashboard', 'btn-teacherEdit'].forEach(btn => {
+                document.getElementById(btn).className = "px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-bold transition shadow-sm";
+            });
+
+            document.getElementById(`${tab}-section`).style.display = 'block';
+            document.getElementById(`btn-${tab}`).className = "px-6 py-3 bg-blue-700 text-white rounded-lg font-bold transition shadow-md";
+
+            populateTeacherDropdowns();
+        }
+
+        // --- REGISTER LOGIC ---
+        function addAssignmentRow() {
+            const container = document.getElementById('assignments-container');
+            const rowHTML = `
+                <div class="assignment-row bg-gray-50 p-5 border rounded-lg shadow-inner relative mt-4">
+                    <button type="button" onclick="this.parentElement.remove()" class="absolute top-2 right-2 text-red-500 hover:text-red-700 font-bold bg-red-100 px-3 py-1 rounded shadow-sm">✕ Remove</button>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 mt-4">
+                        <div>
+                            <label class="block text-sm font-bold mb-1 text-gray-700">Block Name</label>
+                            <select required class="t-block w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
+                                <option value="" disabled selected>Select Block</option>
+                                <option value="ISAP">ISAP</option>
+                                <option value="ISAP G">ISAP G</option>
+                                <option value="LB">LB</option>
+                                <option value="CBT">CBT</option>
+                                <option value="LG">LG</option>
+                                <option value="IT">IT</option>
+                                <option value="IE">IE</option>
+                                <option value="PRIMARY">PRIMARY</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-1 text-gray-700">Subject</label>
+                            <select required class="t-subject w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
+                                <option value="" disabled selected>Select Subject</option>
+                                <option value="TELUGU">TELUGU</option>
+                                <option value="ENGLISH">ENGLISH</option>
+                                <option value="HINDI">HINDI</option>
+                                <option value="MATHS">MATHS</option>
+                                <option value="PHYSICS">PHYSICS</option>
+                                <option value="CHEMISTRY">CHEMISTRY</option>
+                                <option value="BIOLOGY">BIOLOGY</option>
+                                <option value="SOCIAL SCIENCE">SOCIAL SCIENCE</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold mb-2 text-gray-700 border-b pb-1">Select Classes</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mt-2">
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 1" class="t-class w-4 h-4 text-blue-600 mr-2"> G 1</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 2" class="t-class w-4 h-4 text-blue-600 mr-2"> G 2</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 3" class="t-class w-4 h-4 text-blue-600 mr-2"> G 3</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 4" class="t-class w-4 h-4 text-blue-600 mr-2"> G 4</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 5" class="t-class w-4 h-4 text-blue-600 mr-2"> G 5</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 6" class="t-class w-4 h-4 text-blue-600 mr-2"> G 6</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 7" class="t-class w-4 h-4 text-blue-600 mr-2"> G 7</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 8" class="t-class w-4 h-4 text-blue-600 mr-2"> G 8</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 9" class="t-class w-4 h-4 text-blue-600 mr-2"> G 9</label>
+                            <label class="inline-flex items-center p-2 bg-white rounded border cursor-pointer hover:bg-blue-50"><input type="checkbox" value="Grade 10" class="t-class w-4 h-4 text-blue-600 mr-2"> G 10</label>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', rowHTML);
+        }
+
+        document.getElementById('registrationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('teacherName').value.trim();
+            const assignmentRows = document.querySelectorAll('.assignment-row');
+            let assignmentsArray = [];
+
+            assignmentRows.forEach(row => {
+                const block = row.querySelector('.t-block').value;
+                const subject = row.querySelector('.t-subject').value.trim();
+                const checkedClasses = Array.from(row.querySelectorAll('.t-class:checked')).map(cb => cb.value);
+                if(block && subject && checkedClasses.length > 0) assignmentsArray.push({ block, subject, classes: checkedClasses });
+            });
+
+            if(assignmentsArray.length === 0) return alert("Please complete at least one workload assignment.");
+
+            let allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            let existingTeacher = allTeachers.find(t => t.name.toLowerCase() === name.toLowerCase());
+            let currentPlan = existingTeacher ? existingTeacher.plan : [];
+
+            allTeachers = allTeachers.filter(t => t.name.toLowerCase() !== name.toLowerCase());
+            allTeachers.push({ name: name, assignments: assignmentsArray, plan: currentPlan });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(allTeachers));
+
+            document.getElementById('registerMsg').style.display = 'block';
+            setTimeout(() => { document.getElementById('registerMsg').style.display = 'none'; }, 3000);
+            
+            document.getElementById('registrationForm').reset();
+            const container = document.getElementById('assignments-container');
+            while (container.children.length > 1) { container.removeChild(container.lastChild); }
+        });
+
+        // --- GLOBAL DROPDOWN POPULATORS ---
+        function populateTeacherDropdowns() {
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            
+            const upSelect = document.getElementById('uploadTeacherSelect');
+            const dashSelect = document.getElementById('dashboardTeacherSelect');
+            const editSelect = document.getElementById('editTeacherSelect');
+            
+            let optionsHTML = '<option value="" disabled selected>-- Choose a Teacher --</option>';
+            allTeachers.sort((a, b) => a.name.localeCompare(b.name)).forEach(t => {
+                optionsHTML += `<option value="${t.name}">${t.name}</option>`;
+            });
+
+            // Update Upload Tab
+            const currentUp = upSelect.value;
+            upSelect.innerHTML = optionsHTML;
+            if (currentUp && allTeachers.find(t=>t.name === currentUp)) upSelect.value = currentUp;
+
+            // Update Dashboard Tab (only if empty to avoid resetting view)
+            if(dashSelect.options.length <= 1) dashSelect.innerHTML = optionsHTML;
+
+            // Update Edit Tab
+            const currentEdit = editSelect.value;
+            editSelect.innerHTML = optionsHTML;
+            if (currentEdit && allTeachers.find(t=>t.name === currentEdit)) editSelect.value = currentEdit;
+        }
+
+        // --- UPLOAD LOGIC ---
+        function populateUploadBlocks() {
+            const teacherName = document.getElementById('uploadTeacherSelect').value;
+            const blockSelect = document.getElementById('uploadBlockSelect');
+            const subSelect = document.getElementById('uploadSubjectSelect');
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === teacherName);
+            
+            blockSelect.innerHTML = '<option value="" disabled selected>-- Choose a Block --</option>';
+            subSelect.innerHTML = '<option value="" disabled selected>-- Choose Block First --</option>';
+            
+            if (teacher && teacher.assignments) {
+                const blocks = [...new Set(teacher.assignments.map(a => a.block))];
+                blocks.forEach(blk => blockSelect.innerHTML += `<option value="${blk}">${blk}</option>`);
+            }
+        }
+
+        function populateUploadSubjects() {
+            const teacherName = document.getElementById('uploadTeacherSelect').value;
+            const blockName = document.getElementById('uploadBlockSelect').value;
+            const subSelect = document.getElementById('uploadSubjectSelect');
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === teacherName);
+            
+            subSelect.innerHTML = '<option value="" disabled selected>-- Choose a Subject --</option>';
+            
+            if(teacher && teacher.assignments && blockName) {
+                const subjects = [...new Set(teacher.assignments.filter(a => a.block === blockName).map(a => a.subject))];
+                subjects.forEach(sub => subSelect.innerHTML += `<option value="${sub}">${sub}</option>`);
+            }
+        }
+
+        document.getElementById('excelFile').addEventListener('change', async (event) => {
+            const block = document.getElementById('uploadBlockSelect').value;
+            const subject = document.getElementById('uploadSubjectSelect').value;
+            
+            if(!block || !subject) {
+                alert("Please select a Block and Subject first!");
+                event.target.value = '';
+                return;
+            }
+
+            const files = event.target.files;
+            if (files.length === 0) return;
+
+            for (let i = 0; i < files.length; i++) {
+                const data = await files[i].arrayBuffer();
+                const workbook = XLSX.read(data, {type: 'array'});
+                const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                let jsonPlan = XLSX.utils.sheet_to_json(worksheet); 
+                
+                const mappedPlan = jsonPlan.map(item => ({
+                    Block: block,       
+                    Subject: subject,   
+                    Month: item['MONTH'] || item['Month'] || item['month'] || "",
+                    NCERT: item['NCERT SYLLABUS'] || item['NCERT'] || item['ncert syllabus'] || "",
+                    Assessments: item['ASSESSMENTS'] || item['Assessments'] || item['assessments'] || "",
+                    NEET: item['NEET SYLLABUS'] || item['NEET'] || item['neet syllabus'] || "",
+                    Status: item['STATUS'] || item['Status'] || item['status'] || "Not Started"
+                })).filter(item => item.Month !== '' && item.Month !== 'N/A');
+
+                stagedPlanData = stagedPlanData.concat(mappedPlan);
+            }
+
+            renderEditTable();
+            document.getElementById('previewContainer').style.display = 'block';
+            event.target.value = ''; 
+        });
+
+        function renderEditTable() {
+            const tbody = document.getElementById('editTableBody');
+            let html = '';
+            
+            stagedPlanData.forEach((row, index) => {
+                html += `
+                    <tr class="hover:bg-blue-50 transition border-b">
+                        <td class="p-2 font-bold text-gray-700 bg-gray-50">${row.Block}</td>
+                        <td class="p-2 font-bold text-gray-700 bg-gray-50">${row.Subject}</td>
+                        <td class="p-2"><input type="text" data-col="Month" data-row="${index}" value="${row.Month}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2"><input type="text" data-col="NCERT" data-row="${index}" value="${row.NCERT}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2"><input type="text" data-col="Assessments" data-row="${index}" value="${row.Assessments}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2"><input type="text" data-col="NEET" data-row="${index}" value="${row.NEET}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2">
+                            <select data-col="Status" data-row="${index}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none font-semibold">
+                                <option value="Not Started" ${row.Status === 'Not Started' ? 'selected' : ''}>Not Started</option>
+                                <option value="In Progress" ${row.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                <option value="Completed" ${row.Status === 'Completed' ? 'selected' : ''}>Completed</option>
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        document.getElementById('clearPlanBtn').addEventListener('click', () => {
+            stagedPlanData = [];
+            document.getElementById('previewContainer').style.display = 'none';
+        });
+
+        document.getElementById('savePlanBtn').addEventListener('click', async () => {
+            const teacherName = document.getElementById('uploadTeacherSelect').value;
+            const currentBlock = document.getElementById('uploadBlockSelect').value;
+            const currentSubject = document.getElementById('uploadSubjectSelect').value;
+            
+            if(!teacherName || !currentBlock || !currentSubject) return alert("Missing details.");
+            if(stagedPlanData.length === 0) return alert("No data to save.");
+
+            const inputs = document.querySelectorAll('#editTableBody input, #editTableBody select');
+            let finalPlan = [];
+            
+            inputs.forEach(input => {
+                const rowIndex = input.getAttribute('data-row');
+                const colName = input.getAttribute('data-col');
+                if (!finalPlan[rowIndex]) {
+                    finalPlan[rowIndex] = { Block: stagedPlanData[rowIndex].Block, Subject: stagedPlanData[rowIndex].Subject };
+                }
+                finalPlan[rowIndex][colName] = input.value;
+            });
+
+            let allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            let idx = allTeachers.findIndex(t => t.name === teacherName);
+            
+            if(idx !== -1) {
+                let existingPlan = allTeachers[idx].plan || [];
+                existingPlan = existingPlan.filter(lesson => !(lesson.Subject === currentSubject && lesson.Block === currentBlock));
+                allTeachers[idx].plan = existingPlan.concat(finalPlan);
+                
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allTeachers));
+
+                try {
+                    await fetch(`${API_URL}/upload`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ name: teacherName, plan: allTeachers[idx].plan })
+                    });
+                } catch (apiError) { console.log("Backend offline. Saved locally."); }
+
+                document.getElementById('uploadMsg').style.display = 'block';
+                setTimeout(() => { document.getElementById('uploadMsg').style.display = 'none'; }, 4000);
+                document.getElementById('clearPlanBtn').click(); 
+            }
+        });
+
+        // --- DASHBOARD LOGIC ---
+        function populateDashboardBlocks() {
+            const selectedName = document.getElementById('dashboardTeacherSelect').value;
+            const blockSelect = document.getElementById('dashboardBlockSelect');
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === selectedName);
+
+            blockSelect.innerHTML = '<option value="All">All Blocks</option>';
+
+            if (teacher && teacher.assignments) {
+                const blocks = [...new Set(teacher.assignments.map(a => a.block))];
+                blocks.sort().forEach(blk => blockSelect.innerHTML += `<option value="${blk}">${blk}</option>`);
+            }
+            renderTeacherData();
+        }
+
+        function renderTeacherData() {
+            const selectedName = document.getElementById('dashboardTeacherSelect').value;
+            const selectedBlock = document.getElementById('dashboardBlockSelect').value; 
+            
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === selectedName);
+
+            if (!teacher) return;
+
+            document.getElementById('teacher-dashboard-content').style.display = 'block';
+            document.getElementById('noDataMsg').style.display = 'none';
+
+            let filteredAssignments = teacher.assignments || [];
+            if(selectedBlock !== "All") filteredAssignments = filteredAssignments.filter(a => a.block === selectedBlock);
+
+            const workloadDiv = document.getElementById('workloadDisplay');
+            if (filteredAssignments.length > 0) {
+                workloadDiv.innerHTML = filteredAssignments.map(assign => `
+                    <div class="bg-white p-3 rounded shadow-sm border-l-4 border-blue-500 flex flex-col">
+                        <span class="font-bold text-gray-800 text-lg">${assign.subject}</span>
+                        <span class="text-sm text-blue-600 font-semibold mb-1">Block: ${assign.block}</span>
+                        <span class="text-sm text-gray-600">${assign.classes.join(', ')}</span>
+                    </div>
+                `).join('');
+            } else {
+                workloadDiv.innerHTML = '<p class="text-gray-500">No assignments for this block.</p>';
+            }
+
+            const tbody = document.getElementById('planTableBody');
+            const noPlanMsg = document.getElementById('noPlanMsg');
+            tbody.innerHTML = '';
+            
+            let allPlanData = (teacher.plan || []).map((lesson, idx) => ({ ...lesson, _originalIndex: idx }));
+            let filteredPlan = allPlanData;
+            if(selectedBlock !== "All") filteredPlan = filteredPlan.filter(lesson => lesson.Block === selectedBlock);
+
+            if(filteredPlan.length === 0) {
+                noPlanMsg.style.display = 'block';
+                document.getElementById('stat-total').innerText = 0;
+                document.getElementById('stat-pending').innerText = 0;
+                document.getElementById('stat-completed').innerText = 0;
+                return;
+            }
+
+            noPlanMsg.style.display = 'none';
+            let pendingCount = 0, completedCount = 0;
+
+            filteredPlan.forEach((lesson) => {
+                if (lesson.Status === 'Completed') completedCount++;
+                else pendingCount++;
+
+                let statusBg = lesson.Status === 'Not Started' ? 'bg-red-50' : lesson.Status === 'In Progress' ? 'bg-yellow-50' : 'bg-green-50';
+
+                const row = document.createElement('tr');
+                row.className = `border-b transition hover:bg-gray-100 ${statusBg}`;
+                row.innerHTML = `
+                    <td class="py-4 px-6 font-bold text-blue-900 bg-white/50">${lesson.Block || 'N/A'}</td>
+                    <td class="py-4 px-6 font-bold text-blue-900 bg-white/50">${lesson.Subject || 'N/A'}</td>
+                    <td class="py-4 px-6 font-medium">${lesson.Month}</td>
+                    <td class="py-4 px-6 text-gray-900 font-semibold">${lesson.NCERT}</td>
+                    <td class="py-4 px-6 text-gray-600">${lesson.Assessments}</td>
+                    <td class="py-4 px-6 text-gray-600">${lesson.NEET}</td>
+                    <td class="py-4 px-6">
+                        <select onchange="updateStatus('${teacher.name.replace(/'/g, "\\'")}', ${lesson._originalIndex}, this.value)" class="p-2 border rounded font-bold cursor-pointer bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="Not Started" ${lesson.Status === 'Not Started' ? 'selected' : ''}>Not Started</option>
+                            <option value="In Progress" ${lesson.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                            <option value="Completed" ${lesson.Status === 'Completed' ? 'selected' : ''}>Completed</option>
+                        </select>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            document.getElementById('stat-total').innerText = filteredPlan.length;
+            document.getElementById('stat-pending').innerText = pendingCount;
+            document.getElementById('stat-completed').innerText = completedCount;
+        }
+
+        async function updateStatus(teacherName, globalLessonIndex, newStatus) {
+            let allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            let idx = allTeachers.findIndex(t => t.name === teacherName);
+            
+            if(idx !== -1 && globalLessonIndex !== -1) {
+                allTeachers[idx].plan[globalLessonIndex].Status = newStatus;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allTeachers));
+                renderTeacherData();
+            }
+        }
+
+        function exportToExcel() {
+            const selectedName = document.getElementById('dashboardTeacherSelect').value;
+            const selectedBlock = document.getElementById('dashboardBlockSelect').value;
+            if(!selectedName) return alert("Select a teacher first!");
+
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === selectedName);
+
+            if(teacher && teacher.plan && teacher.plan.length > 0) {
+                let planToExport = teacher.plan;
+                if(selectedBlock !== "All") planToExport = planToExport.filter(l => l.Block === selectedBlock);
+
+                if(planToExport.length === 0) return alert("No data to export for this block.");
+
+                const exportData = planToExport.map(l => ({
+                    "BLOCK": l.Block || 'N/A', "SUBJECT": l.Subject || 'N/A', "MONTH": l.Month,
+                    "NCERT SYLLABUS": l.NCERT, "ASSESSMENTS": l.Assessments, "NEET SYLLABUS": l.NEET, "STATUS": l.Status
+                }));
+
+                const worksheet = XLSX.utils.json_to_sheet(exportData);
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, "Year Plan Tracker");
+                const fileNameBlock = selectedBlock === "All" ? "AllBlocks" : selectedBlock;
+                XLSX.writeFile(workbook, `${teacher.name}_${fileNameBlock}_Track_Report.xlsx`);
+            }
+        }
+
+
+        // --- NEW: TEACHER EDIT LOGIC (TAB 4) ---
+        function populateEditBlocks() {
+            const teacherName = document.getElementById('editTeacherSelect').value;
+            const blockSelect = document.getElementById('editBlockSelect');
+            const subSelect = document.getElementById('editSubjectSelect');
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === teacherName);
+            
+            blockSelect.innerHTML = '<option value="" disabled selected>-- Choose a Block --</option>';
+            subSelect.innerHTML = '<option value="" disabled selected>-- Choose Block First --</option>';
+            document.getElementById('existingPlanContainer').style.display = 'none';
+            document.getElementById('noEditDataMsg').style.display = 'none';
+            
+            if (teacher && teacher.assignments) {
+                const blocks = [...new Set(teacher.assignments.map(a => a.block))];
+                blocks.forEach(blk => blockSelect.innerHTML += `<option value="${blk}">${blk}</option>`);
+            }
+        }
+
+        function populateEditSubjects() {
+            const teacherName = document.getElementById('editTeacherSelect').value;
+            const blockName = document.getElementById('editBlockSelect').value;
+            const subSelect = document.getElementById('editSubjectSelect');
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === teacherName);
+            
+            subSelect.innerHTML = '<option value="" disabled selected>-- Choose a Subject --</option>';
+            document.getElementById('existingPlanContainer').style.display = 'none';
+            document.getElementById('noEditDataMsg').style.display = 'none';
+            
+            if(teacher && teacher.assignments && blockName) {
+                const subjects = [...new Set(teacher.assignments.filter(a => a.block === blockName).map(a => a.subject))];
+                subjects.forEach(sub => subSelect.innerHTML += `<option value="${sub}">${sub}</option>`);
+            }
+        }
+
+        function loadPlanForEdit() {
+            const teacherName = document.getElementById('editTeacherSelect').value;
+            const blockName = document.getElementById('editBlockSelect').value;
+            const subjectName = document.getElementById('editSubjectSelect').value;
+            
+            if(!teacherName || !blockName || !subjectName) return;
+
+            const allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            const teacher = allTeachers.find(t => t.name === teacherName);
+
+            if(!teacher || !teacher.plan) {
+                showNoEditData();
+                return;
+            }
+
+            // Extract ONLY the plan for this specific block and subject
+            const planToEdit = teacher.plan.filter(p => p.Block === blockName && p.Subject === subjectName);
+
+            if(planToEdit.length === 0) {
+                showNoEditData();
+                return;
+            }
+
+            // Display the data in the editable table
+            document.getElementById('noEditDataMsg').style.display = 'none';
+            document.getElementById('existingPlanContainer').style.display = 'block';
+            
+            const tbody = document.getElementById('existingPlanBody');
+            let html = '';
+            
+            planToEdit.forEach((row, index) => {
+                html += `
+                    <tr class="hover:bg-blue-50 transition border-b">
+                        <td class="p-2"><input type="text" data-col="Month" data-row="${index}" value="${row.Month}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none font-medium"></td>
+                        <td class="p-2"><input type="text" data-col="NCERT" data-row="${index}" value="${row.NCERT}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2"><input type="text" data-col="Assessments" data-row="${index}" value="${row.Assessments}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2"><input type="text" data-col="NEET" data-row="${index}" value="${row.NEET}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none"></td>
+                        <td class="p-2">
+                            <select data-col="Status" data-row="${index}" class="w-full p-2 border border-transparent rounded focus:border-blue-500 focus:bg-white bg-transparent outline-none font-semibold">
+                                <option value="Not Started" ${row.Status === 'Not Started' ? 'selected' : ''}>Not Started</option>
+                                <option value="In Progress" ${row.Status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                <option value="Completed" ${row.Status === 'Completed' ? 'selected' : ''}>Completed</option>
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function showNoEditData() {
+            document.getElementById('existingPlanContainer').style.display = 'none';
+            document.getElementById('noEditDataMsg').style.display = 'block';
+        }
+
+        async function saveEditedPlan() {
+            const teacherName = document.getElementById('editTeacherSelect').value;
+            const blockName = document.getElementById('editBlockSelect').value;
+            const subjectName = document.getElementById('editSubjectSelect').value;
+            
+            const inputs = document.querySelectorAll('#existingPlanBody input, #existingPlanBody select');
+            let updatedSubPlan = [];
+            
+            inputs.forEach(input => {
+                const rowIndex = input.getAttribute('data-row');
+                const colName = input.getAttribute('data-col');
+                if (!updatedSubPlan[rowIndex]) {
+                    updatedSubPlan[rowIndex] = { Block: blockName, Subject: subjectName };
+                }
+                updatedSubPlan[rowIndex][colName] = input.value;
+            });
+
+            let allTeachers = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            let idx = allTeachers.findIndex(t => t.name === teacherName);
+            
+            if(idx !== -1) {
+                // Remove the old version of this specific block/subject
+                let remainingPlan = allTeachers[idx].plan.filter(p => !(p.Block === blockName && p.Subject === subjectName));
+                
+                // Add the newly updated version
+                allTeachers[idx].plan = remainingPlan.concat(updatedSubPlan);
+                
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allTeachers));
+
+                try {
+                    await fetch(`${API_URL}/upload`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ name: teacherName, plan: allTeachers[idx].plan })
+                    });
+                } catch (apiError) { console.log("Backend offline. Saved locally."); }
+
+                const msg = document.getElementById('editSuccessMsg');
+                msg.style.display = 'block';
+                setTimeout(() => { msg.style.display = 'none'; }, 4000);
+            }
+        }
+    </script>
+</body>
+</html>
