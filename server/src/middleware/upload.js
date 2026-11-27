@@ -1,50 +1,55 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { v2: cloudinary } = require('cloudinary');
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
+const ImageKit = require('imagekit');
 
 const maxVideoSize = 20 * 1024 * 1024;
 const videoFields = ['video', 'progressVideo', 'completionVideo'];
 
-const cloudinaryConfig = {
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET
+const imagekitConfig = {
+  publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
+  privateKey: process.env.IMAGEKIT_PRIVATE_KEY,
+  urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT
 };
 
-const hasCloudinaryConfig = Object.values(cloudinaryConfig).every(Boolean);
+const hasImageKitConfig = Object.values(imagekitConfig).every(Boolean);
 
-// Test Cloudinary connectivity synchronously at startup
-let cloudinaryAvailable = false;
+let imagekitAvailable = false;
+let imagekit;
 let storage;
 
 async function initStorage() {
-  if (hasCloudinaryConfig) {
-    cloudinary.config(cloudinaryConfig);
+  if (hasImageKitConfig) {
+    imagekit = new ImageKit(imagekitConfig);
     try {
-      await cloudinary.api.ping();
-      cloudinaryAvailable = true;
-      console.log('Cloudinary connected - using Cloudinary storage');
+      // Test ImageKit connectivity
+      await imagekit.listFiles({ limit: 1 });
+      imagekitAvailable = true;
+      console.log('ImageKit connected - using ImageKit storage');
     } catch (error) {
-      cloudinaryAvailable = false;
-      console.warn('Cloudinary unavailable, falling back to local storage:', error.message);
+      imagekitAvailable = false;
+      console.warn('ImageKit unavailable, falling back to local storage:', error.message);
     }
   } else {
-    console.log('Cloudinary not configured - using local storage');
+    console.log('ImageKit not configured - using local storage');
   }
 
-  if (cloudinaryAvailable) {
-    storage = new CloudinaryStorage({
-      cloudinary,
-      params: (req, file) => ({
-        folder: 'indus-hostel-maintenance',
-        resource_type: file.mimetype.startsWith('video/') ? 'video' : 'image',
-        allowed_formats: file.mimetype.startsWith('video/')
-          ? ['mp4', 'mov', 'webm']
-          : ['jpg', 'jpeg', 'png', 'webp'],
-        access_mode: 'public'
-      })
+  if (imagekitAvailable) {
+    // For ImageKit, we'll use local disk storage first, then upload to ImageKit
+    // and delete local file. This avoids needing a custom multer storage engine.
+    const uploadDir = path.join(__dirname, '../../uploads');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+
+    storage = multer.diskStorage({
+      destination: (req, file, cb) => {
+        cb(null, uploadDir);
+      },
+      filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, uniqueSuffix + path.extname(file.originalname));
+      }
     });
   } else {
     const uploadDir = path.join(__dirname, '../../uploads');
@@ -71,10 +76,10 @@ initStorage().catch(err => {
 });
 
 const fileFilter = (req, file, cb) => {
-  // Allow uploads if Cloudinary is available OR we're using local storage
+  // Allow uploads if ImageKit is available OR we're using local storage
   // Block only in production with NO storage configured at all
-  if (process.env.NODE_ENV === 'production' && !hasCloudinaryConfig && !cloudinaryAvailable) {
-    return cb(new Error('Media uploads are unavailable until Cloudinary is configured.'), false);
+  if (process.env.NODE_ENV === 'production' && !hasImageKitConfig && !imagekitAvailable) {
+    return cb(new Error('Media uploads are unavailable until ImageKit is configured.'), false);
   }
 
   const isImage = file.mimetype.startsWith('image/');
@@ -91,8 +96,41 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
   storage: () => storage, // Lazy getter to handle async init
   fileFilter: fileFilter,
-  limits: { fileSize: 20 * 1024 * 1024, files: 2 }
+  limits: { fileSize: 20 * 1024 * 1024, files: 5 }
 });
+
+// Upload file to ImageKit and return the URL
+async function uploadToImageKit(file) {
+  if (!imagekitAvailable || !imagekit) {
+    // Return local file URL
+    return `/uploads/${file.filename}`;
+  }
+
+  try {
+    const fs = require('fs');
+    const fileBuffer = fs.readFileSync(file.path);
+
+    const folder = 'indus-hostel-maintenance';
+    const fileName = file.filename;
+
+    const response = await imagekit.upload({
+      file: fileBuffer,
+      fileName: fileName,
+      folder: folder,
+      useUniqueFileName: false,
+      isPrivateFile: false
+    });
+
+    // Delete local temp file after successful upload
+    fs.unlinkSync(file.path);
+
+    return response.url;
+  } catch (error) {
+    console.error('ImageKit upload failed:', error);
+    // Fallback to local storage on upload failure
+    return `/uploads/${file.filename}`;
+  }
+}
 
 const requestMediaUpload = (req, res, next) => {
   handleMediaUpload([
@@ -124,20 +162,30 @@ const handleMediaUpload = (fields) => (req, res, next) => {
         videoFields.includes(file.fieldname) && file.size > maxVideoSize
       );
 
-      if (!hasOversizedVideo) return next();
+      if (!hasOversizedVideo) {
+        // Upload files to ImageKit (or keep local) and attach URLs to req
+        try {
+          req.uploadedMedia = {};
+          for (const [fieldName, files] of Object.entries(req.files || {})) {
+            if (files && files.length > 0) {
+              const file = files[0];
+              const url = await uploadToImageKit(file);
+              req.uploadedMedia[fieldName] = url;
+            }
+          }
+        } catch (uploadError) {
+          console.error('Media upload processing failed:', uploadError);
+          return res.status(500).json({
+            success: false,
+            error: 'Failed to process uploaded media.'
+          });
+        }
+        return next();
+      }
 
+      // Clean up oversized files
       try {
         await Promise.all(uploadedFiles.map(file => new Promise((resolve, reject) => {
-          // Use cloudinaryAvailable (actual connectivity) not hasCloudinaryConfig (just env vars)
-          if (cloudinaryAvailable) {
-            const resourceType = videoFields.includes(file.fieldname) ? 'video' : 'image';
-            return cloudinary.uploader.destroy(file.filename, {
-              invalidate: true,
-              resource_type: resourceType
-            }, (removeError) => removeError ? reject(removeError) : resolve());
-          }
-
-          // Local storage cleanup
           const filePath = file.path;
           if (filePath && fs.existsSync(filePath)) {
             fs.unlink(filePath, (unlinkErr) => unlinkErr ? reject(unlinkErr) : resolve());
@@ -177,7 +225,7 @@ const handleMediaUpload = (fields) => (req, res, next) => {
       return res.status(400).json({ success: false, error });
     }
 
-    if (err.message === 'Media uploads are unavailable until Cloudinary is configured.') {
+    if (err.message === 'Media uploads are unavailable until ImageKit is configured.') {
       return res.status(503).json({ success: false, error: err.message });
     }
 
@@ -191,12 +239,12 @@ const handleMediaUpload = (fields) => (req, res, next) => {
       http_code: err.http_code
     });
 
-    // Only treat as auth failure if actually using Cloudinary
-    const authenticationFailed = cloudinaryAvailable && (err.http_code === 401 || err.http_code === 403);
+    // Only treat as auth failure if actually using ImageKit
+    const authenticationFailed = imagekitAvailable && (err.http_code === 401 || err.http_code === 403);
     return res.status(502).json({
       success: false,
       error: authenticationFailed
-        ? 'Media storage authentication failed. Check the Cloudinary credentials configured on the backend.'
+        ? 'Media storage authentication failed. Check the ImageKit credentials configured on the backend.'
         : 'Media storage could not save this file. Check the backend configuration and retry.'
     });
   });
