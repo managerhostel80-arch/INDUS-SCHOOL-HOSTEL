@@ -19,7 +19,22 @@ const app = express();
 
 // Middleware
 app.use(express.json({ limit: '50mb' }));
-app.use(cors());
+
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://indus-school-hostel-git-master-managerhostel80-arch.vercel.app',
+];
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+}));
 
 // Serve uploaded static files publicly
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
