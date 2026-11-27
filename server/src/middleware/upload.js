@@ -6,66 +6,79 @@ const { CloudinaryStorage } = require('multer-storage-cloudinary');
 
 const maxVideoSize = 20 * 1024 * 1024;
 const videoFields = ['video', 'progressVideo', 'completionVideo'];
+
 const cloudinaryConfig = {
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
   api_secret: process.env.CLOUDINARY_API_SECRET
 };
+
 const hasCloudinaryConfig = Object.values(cloudinaryConfig).every(Boolean);
-const persistentStorageError = 'Media uploads are unavailable until Cloudinary is configured.';
 
-// Test Cloudinary connectivity on startup
+// Test Cloudinary connectivity synchronously at startup
 let cloudinaryAvailable = false;
-if (hasCloudinaryConfig) {
-  cloudinary.config(cloudinaryConfig);
-  // Test if Cloudinary is actually reachable and account is active
-  cloudinary.api.ping((error) => {
-    if (error) {
-      console.warn('Cloudinary unavailable, falling back to local storage:', error.message);
-      cloudinaryAvailable = false;
-    } else {
-      cloudinaryAvailable = true;
-    }
-  });
-}
-
 let storage;
-if (cloudinaryAvailable) {
-  storage = new CloudinaryStorage({
-    cloudinary,
-    params: (req, file) => ({
-      folder: 'indus-hostel-maintenance',
-      resource_type: file.mimetype.startsWith('video/') ? 'video' : 'image',
-      allowed_formats: file.mimetype.startsWith('video/')
-        ? ['mp4', 'mov', 'webm']
-        : ['jpg', 'jpeg', 'png', 'webp'],
-      access_mode: 'public'
-    })
-  });
-} else {
-  const uploadDir = path.join(__dirname, '../../uploads');
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+
+async function initStorage() {
+  if (hasCloudinaryConfig) {
+    cloudinary.config(cloudinaryConfig);
+    try {
+      await cloudinary.api.ping();
+      cloudinaryAvailable = true;
+      console.log('Cloudinary connected - using Cloudinary storage');
+    } catch (error) {
+      cloudinaryAvailable = false;
+      console.warn('Cloudinary unavailable, falling back to local storage:', error.message);
+    }
+  } else {
+    console.log('Cloudinary not configured - using local storage');
   }
 
-  storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-      cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-      cb(null, uniqueSuffix + path.extname(file.originalname));
+  if (cloudinaryAvailable) {
+    storage = new CloudinaryStorage({
+      cloudinary,
+      params: (req, file) => ({
+        folder: 'indus-hostel-maintenance',
+        resource_type: file.mimetype.startsWith('video/') ? 'video' : 'image',
+        allowed_formats: file.mimetype.startsWith('video/')
+          ? ['mp4', 'mov', 'webm']
+          : ['jpg', 'jpeg', 'png', 'webp'],
+        access_mode: 'public'
+      })
+    });
+  } else {
+    const uploadDir = path.join(__dirname, '../../uploads');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
     }
-  });
+
+    storage = multer.diskStorage({
+      destination: (req, file, cb) => {
+        cb(null, uploadDir);
+      },
+      filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, uniqueSuffix + path.extname(file.originalname));
+      }
+    });
+  }
 }
 
+// Initialize storage immediately (blocking)
+initStorage().catch(err => {
+  console.error('Failed to initialize storage:', err);
+  process.exit(1);
+});
+
 const fileFilter = (req, file, cb) => {
-  if (process.env.NODE_ENV === 'production' && !hasCloudinaryConfig) {
-    return cb(new Error(persistentStorageError), false);
+  // Allow uploads if Cloudinary is available OR we're using local storage
+  // Block only in production with NO storage configured at all
+  if (process.env.NODE_ENV === 'production' && !hasCloudinaryConfig && !cloudinaryAvailable) {
+    return cb(new Error('Media uploads are unavailable until Cloudinary is configured.'), false);
   }
 
   const isImage = file.mimetype.startsWith('image/');
-  const isSupportedVideo = ['video', 'progressVideo', 'completionVideo'].includes(file.fieldname) &&
+  const isSupportedVideo = videoFields.includes(file.fieldname) &&
     ['video/mp4', 'video/webm', 'video/quicktime'].includes(file.mimetype);
 
   if (isImage || isSupportedVideo) {
@@ -75,8 +88,8 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
-const upload = multer({ 
-  storage: storage,
+const upload = multer({
+  storage: () => storage, // Lazy getter to handle async init
   fileFilter: fileFilter,
   limits: { fileSize: 20 * 1024 * 1024, files: 2 }
 });
@@ -99,6 +112,11 @@ const completionMediaUpload = (req, res, next) => {
 };
 
 const handleMediaUpload = (fields) => (req, res, next) => {
+  // Ensure storage is initialized before handling upload
+  if (!storage) {
+    return res.status(503).json({ success: false, error: 'Media storage not initialized. Please retry.' });
+  }
+
   upload.fields(fields)(req, res, async (err) => {
     if (!err) {
       const uploadedFiles = Object.values(req.files || {}).flat();
@@ -110,7 +128,8 @@ const handleMediaUpload = (fields) => (req, res, next) => {
 
       try {
         await Promise.all(uploadedFiles.map(file => new Promise((resolve, reject) => {
-          if (hasCloudinaryConfig) {
+          // Use cloudinaryAvailable (actual connectivity) not hasCloudinaryConfig (just env vars)
+          if (cloudinaryAvailable) {
             const resourceType = videoFields.includes(file.fieldname) ? 'video' : 'image';
             return cloudinary.uploader.destroy(file.filename, {
               invalidate: true,
@@ -118,9 +137,13 @@ const handleMediaUpload = (fields) => (req, res, next) => {
             }, (removeError) => removeError ? reject(removeError) : resolve());
           }
 
-          return storage._removeFile(req, file, removeError =>
-            removeError ? reject(removeError) : resolve()
-          );
+          // Local storage cleanup
+          const filePath = file.path;
+          if (filePath && fs.existsSync(filePath)) {
+            fs.unlink(filePath, (unlinkErr) => unlinkErr ? reject(unlinkErr) : resolve());
+          } else {
+            resolve();
+          }
         })));
       } catch (removeError) {
         console.error('Unable to remove rejected media upload:', {
@@ -154,7 +177,7 @@ const handleMediaUpload = (fields) => (req, res, next) => {
       return res.status(400).json({ success: false, error });
     }
 
-    if (err.message === persistentStorageError) {
+    if (err.message === 'Media uploads are unavailable until Cloudinary is configured.') {
       return res.status(503).json({ success: false, error: err.message });
     }
 
@@ -167,12 +190,14 @@ const handleMediaUpload = (fields) => (req, res, next) => {
       message: err.message,
       http_code: err.http_code
     });
-    const authenticationFailed = err.http_code === 401 || err.http_code === 403;
+
+    // Only treat as auth failure if actually using Cloudinary
+    const authenticationFailed = cloudinaryAvailable && (err.http_code === 401 || err.http_code === 403);
     return res.status(502).json({
       success: false,
       error: authenticationFailed
         ? 'Media storage authentication failed. Check the Cloudinary credentials configured on the backend.'
-        : 'Media storage could not save this file. Check the Cloudinary configuration on the backend and retry.'
+        : 'Media storage could not save this file. Check the backend configuration and retry.'
     });
   });
 };
