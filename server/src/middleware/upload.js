@@ -18,6 +18,12 @@ let imagekitAvailable = false;
 let imagekit;
 let storage;
 
+// Create uploads directory for fallback storage (used when ImageKit fails)
+const uploadDir = path.join(__dirname, '../../uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
 // Initialize storage synchronously at module load time
 function initStorage() {
   if (hasImageKitConfig) {
@@ -29,26 +35,32 @@ function initStorage() {
       console.log('ImageKit configured - testing connectivity...');
     } catch (error) {
       imagekitAvailable = false;
-      console.warn('ImageKit configuration error, falling back to local storage:', error.message);
+      console.warn('ImageKit configuration error, will use local storage fallback:', error.message);
     }
   } else {
     console.log('ImageKit not configured - using local storage');
   }
 
-  const uploadDir = path.join(__dirname, '../../uploads');
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+  // Use memory storage when ImageKit is configured (files will be uploaded to ImageKit)
+  // Use disk storage only when ImageKit is NOT configured (local-only mode)
+  if (hasImageKitConfig) {
+    // Memory storage - files stay in memory, no disk I/O needed
+    // This works on ephemeral filesystems (Render, Vercel, etc.)
+    storage = multer.memoryStorage();
+    console.log('Using memory storage for ImageKit uploads (with local disk fallback)');
+  } else {
+    // Local-only mode - use disk storage
+    storage = multer.diskStorage({
+      destination: (req, file, cb) => {
+        cb(null, uploadDir);
+      },
+      filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, uniqueSuffix + path.extname(file.originalname));
+      }
+    });
+    console.log('Using disk storage for local uploads');
   }
-
-  storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-      cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-      cb(null, uniqueSuffix + path.extname(file.originalname));
-    }
-  });
 
   // Test ImageKit connectivity asynchronously but don't block startup
   if (hasImageKitConfig && imagekit) {
@@ -59,7 +71,7 @@ function initStorage() {
       })
       .catch((error) => {
         imagekitAvailable = false;
-        console.warn('ImageKit unavailable, using local storage:', error.message);
+        console.warn('ImageKit unavailable, using local storage fallback:', error.message);
       });
   }
 }
@@ -93,17 +105,38 @@ const upload = multer({
 
 // Upload file to ImageKit and return the URL
 async function uploadToImageKit(file) {
+  // If ImageKit is not available or not configured, use local storage
   if (!imagekitAvailable || !imagekit) {
-    // Return local file URL
-    return `/uploads/${file.filename}`;
+    if (file.path) {
+      // Disk storage - file already saved locally
+      return `/uploads/${file.filename}`;
+    }
+    // Memory storage without ImageKit - save to disk as fallback
+    if (file.buffer) {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      const filename = uniqueSuffix + path.extname(file.originalname);
+      const filePath = path.join(uploadDir, filename);
+      fs.writeFileSync(filePath, file.buffer);
+      return `/uploads/${filename}`;
+    }
+    throw new Error('File has neither buffer nor path');
   }
 
   try {
-    const fs = require('fs');
-    const fileBuffer = fs.readFileSync(file.path);
+    // Handle both memory storage (file.buffer) and disk storage (file.path)
+    let fileBuffer;
+    if (file.buffer) {
+      // Memory storage - file is in memory
+      fileBuffer = file.buffer;
+    } else if (file.path) {
+      // Disk storage - read from filesystem
+      fileBuffer = fs.readFileSync(file.path);
+    } else {
+      throw new Error('File has neither buffer nor path');
+    }
 
     const folder = 'indus-hostel-maintenance';
-    const fileName = file.filename;
+    const fileName = file.filename || file.originalname || `upload-${Date.now()}`;
 
     const response = await imagekit.upload({
       file: fileBuffer,
@@ -113,14 +146,28 @@ async function uploadToImageKit(file) {
       isPrivateFile: false
     });
 
-    // Delete local temp file after successful upload
-    fs.unlinkSync(file.path);
+    // Delete local temp file after successful upload (only for disk storage)
+    if (file.path) {
+      fs.unlinkSync(file.path);
+    }
 
     return response.url;
   } catch (error) {
-    console.error('ImageKit upload failed:', error);
+    console.error('ImageKit upload failed, falling back to local storage:', error);
     // Fallback to local storage on upload failure
-    return `/uploads/${file.filename}`;
+    if (file.path) {
+      // Disk storage - file already saved locally
+      return `/uploads/${file.filename}`;
+    }
+    // Memory storage - save to disk as fallback
+    if (file.buffer) {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      const filename = uniqueSuffix + path.extname(file.originalname);
+      const filePath = path.join(uploadDir, filename);
+      fs.writeFileSync(filePath, file.buffer);
+      return `/uploads/${filename}`;
+    }
+    throw error;
   }
 }
 
