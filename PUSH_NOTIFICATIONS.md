@@ -22,22 +22,20 @@ Keep `VAPID_PRIVATE_KEY` secret. Do not commit or share the server `.env` file.
 
 ## Store complaint photos permanently
 
-The server uses Cloudinary for complaint photos and videos and completion
-evidence when all three Cloudinary values are configured. Create a Cloudinary
-account, then add these environment variables to the backend service on Render:
+The server uses ImageKit for complaint photos, videos, and completion evidence.
+Create an ImageKit account, then add the private API key from the ImageKit
+dashboard's Developer > API keys page to the backend service on Render:
 
 ```dotenv
-CLOUDINARY_CLOUD_NAME=<cloud name>
-CLOUDINARY_API_KEY=<API key>
-CLOUDINARY_API_SECRET=<API secret>
+IMAGEKIT_PRIVATE_KEY=<ImageKit private API key>
 ```
 
-Keep `CLOUDINARY_API_SECRET` private. Redeploy the backend after setting the
-values. New media will be saved as public Cloudinary URLs. Existing photos that
-already return 404 must be uploaded again; this change cannot restore files that
-are no longer present on the server. In production, media uploads return a clear
-configuration error instead of saving to temporary local storage when
-Cloudinary is not configured.
+Keep `IMAGEKIT_PRIVATE_KEY` private. Redeploy the backend after setting it. New
+media will be saved to ImageKit and stored in the database as ImageKit URLs.
+Existing photos that already return 404 must be uploaded again; this change
+cannot restore files that are no longer present on the server. In production,
+media uploads return a clear configuration error instead of saving to temporary
+local storage when ImageKit is not configured.
 
 ## Configure hosting
 

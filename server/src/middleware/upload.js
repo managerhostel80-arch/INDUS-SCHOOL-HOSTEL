@@ -1,85 +1,52 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const ImageKit = require('imagekit');
+const crypto = require('crypto');
+const ImageKit = require('@imagekit/nodejs');
+const { toFile } = require('@imagekit/nodejs');
 
 const maxVideoSize = 20 * 1024 * 1024;
 const videoFields = ['video', 'progressVideo', 'completionVideo'];
+const imageKitPrivateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+const hasImageKitConfig = Boolean(imageKitPrivateKey);
+const persistentStorageError = 'Media uploads are unavailable until ImageKit is configured.';
+const imageKit = hasImageKitConfig ? new ImageKit({ privateKey: imageKitPrivateKey }) : null;
+const uploadDir = path.join(__dirname, '../../uploads');
 
-const imagekitConfig = {
-  publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
-  privateKey: process.env.IMAGEKIT_PRIVATE_KEY,
-  urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT
+const createDiskStorage = () => {
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+
+  return multer.diskStorage({
+    destination: (req, file, cb) => cb(null, uploadDir),
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      cb(null, uniqueSuffix + path.extname(file.originalname));
+    }
+  });
 };
 
-const hasImageKitConfig = Object.values(imagekitConfig).every(Boolean);
+const storage = hasImageKitConfig ? multer.memoryStorage() : createDiskStorage();
 
-let imagekitAvailable = false;
-let imagekit;
-let storage;
-
-async function initStorage() {
-  if (hasImageKitConfig) {
-    imagekit = new ImageKit(imagekitConfig);
-    try {
-      // Test ImageKit connectivity
-      await imagekit.listFiles({ limit: 1 });
-      imagekitAvailable = true;
-      console.log('ImageKit connected - using ImageKit storage');
-    } catch (error) {
-      imagekitAvailable = false;
-      console.warn('ImageKit unavailable, falling back to local storage:', error.message);
-    }
-  } else {
-    console.log('ImageKit not configured - using local storage');
-  }
-
-  if (imagekitAvailable) {
-    // For ImageKit, we'll use local disk storage first, then upload to ImageKit
-    // and delete local file. This avoids needing a custom multer storage engine.
-    const uploadDir = path.join(__dirname, '../../uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-
-    storage = multer.diskStorage({
-      destination: (req, file, cb) => {
-        cb(null, uploadDir);
-      },
-      filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
-      }
-    });
-  } else {
-    const uploadDir = path.join(__dirname, '../../uploads');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-
-    storage = multer.diskStorage({
-      destination: (req, file, cb) => {
-        cb(null, uploadDir);
-      },
-      filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
-      }
-    });
-  }
-}
-
-// Initialize storage immediately (blocking)
-initStorage().catch(err => {
-  console.error('Failed to initialize storage:', err);
-  process.exit(1);
-});
+const respondToStorageError = (res, err) => {
+  console.error('Media storage failed during upload:', {
+    name: err.name,
+    message: err.message,
+    status: err.status
+  });
+  const authenticationFailed = err.status === 401 || err.status === 403;
+  return res.status(502).json({
+    success: false,
+    error: authenticationFailed
+      ? 'Media storage authentication failed. Check IMAGEKIT_PRIVATE_KEY on the backend.'
+      : 'ImageKit could not save this file. Check the backend configuration and retry.'
+  });
+};
 
 const fileFilter = (req, file, cb) => {
-  // Allow uploads if ImageKit is available OR we're using local storage
-  // Block only in production with NO storage configured at all
-  if (process.env.NODE_ENV === 'production' && !hasImageKitConfig && !imagekitAvailable) {
-    return cb(new Error('Media uploads are unavailable until ImageKit is configured.'), false);
+  if (process.env.NODE_ENV === 'production' && !hasImageKitConfig) {
+    return cb(new Error(persistentStorageError), false);
   }
 
   const isImage = file.mimetype.startsWith('image/');
@@ -94,43 +61,10 @@ const fileFilter = (req, file, cb) => {
 };
 
 const upload = multer({
-  storage: () => storage, // Lazy getter to handle async init
+  storage,
   fileFilter: fileFilter,
   limits: { fileSize: 20 * 1024 * 1024, files: 5 }
 });
-
-// Upload file to ImageKit and return the URL
-async function uploadToImageKit(file) {
-  if (!imagekitAvailable || !imagekit) {
-    // Return local file URL
-    return `/uploads/${file.filename}`;
-  }
-
-  try {
-    const fs = require('fs');
-    const fileBuffer = fs.readFileSync(file.path);
-
-    const folder = 'indus-hostel-maintenance';
-    const fileName = file.filename;
-
-    const response = await imagekit.upload({
-      file: fileBuffer,
-      fileName: fileName,
-      folder: folder,
-      useUniqueFileName: false,
-      isPrivateFile: false
-    });
-
-    // Delete local temp file after successful upload
-    fs.unlinkSync(file.path);
-
-    return response.url;
-  } catch (error) {
-    console.error('ImageKit upload failed:', error);
-    // Fallback to local storage on upload failure
-    return `/uploads/${file.filename}`;
-  }
-}
 
 const requestMediaUpload = (req, res, next) => {
   handleMediaUpload([
@@ -150,11 +84,6 @@ const completionMediaUpload = (req, res, next) => {
 };
 
 const handleMediaUpload = (fields) => (req, res, next) => {
-  // Ensure storage is initialized before handling upload
-  if (!storage) {
-    return res.status(503).json({ success: false, error: 'Media storage not initialized. Please retry.' });
-  }
-
   upload.fields(fields)(req, res, async (err) => {
     if (!err) {
       const uploadedFiles = Object.values(req.files || {}).flat();
@@ -162,52 +91,61 @@ const handleMediaUpload = (fields) => (req, res, next) => {
         videoFields.includes(file.fieldname) && file.size > maxVideoSize
       );
 
-      if (!hasOversizedVideo) {
-        // Upload files to ImageKit (or keep local) and attach URLs to req
-        try {
-          req.uploadedMedia = {};
-          for (const [fieldName, files] of Object.entries(req.files || {})) {
-            if (files && files.length > 0) {
-              const file = files[0];
-              const url = await uploadToImageKit(file);
-              req.uploadedMedia[fieldName] = url;
-            }
-          }
-        } catch (uploadError) {
-          console.error('Media upload processing failed:', uploadError);
-          return res.status(500).json({
-            success: false,
-            error: 'Failed to process uploaded media.'
-          });
-        }
+      if (hasOversizedVideo) {
+        return res.status(413).json({ success: false, error: 'Videos must be 20 MB or smaller.' });
+      }
+
+      req.uploadedMedia = {};
+      if (!hasImageKitConfig || uploadedFiles.length === 0) {
+        Object.entries(req.files || {}).forEach(([fieldName, files]) => {
+          req.uploadedMedia[fieldName] = files[0].path?.startsWith('http')
+            ? files[0].path
+            : `/uploads/${files[0].filename}`;
+        });
         return next();
       }
 
-      // Clean up oversized files
+      const uploadedToImageKit = [];
       try {
-        await Promise.all(uploadedFiles.map(file => new Promise((resolve, reject) => {
-          const filePath = file.path;
-          if (filePath && fs.existsSync(filePath)) {
-            fs.unlink(filePath, (unlinkErr) => unlinkErr ? reject(unlinkErr) : resolve());
-          } else {
-            resolve();
-          }
-        })));
-      } catch (removeError) {
-        console.error('Unable to remove rejected media upload:', {
-          name: removeError.name,
-          message: removeError.message
-        });
-        return res.status(500).json({
-          success: false,
-          error: 'The video exceeds the 20 MB limit, and temporary uploaded media could not be cleaned up.'
-        });
-      }
+        const uploadResults = await Promise.allSettled(uploadedFiles.map(async file => {
+          const extension = path.extname(file.originalname).toLowerCase();
+          const fileName = `${crypto.randomBytes(16).toString('hex')}${extension}`;
+          const response = await imageKit.files.upload({
+            file: await toFile(file.buffer, fileName, { type: file.mimetype }),
+            fileName,
+            folder: 'indus-hostel-maintenance',
+            useUniqueFileName: false
+          });
 
-      return res.status(413).json({
-        success: false,
-        error: 'Videos must be 20 MB or smaller.'
-      });
+          if (response.fileId) {
+            file.fileId = response.fileId;
+            uploadedToImageKit.push(file);
+          }
+          if (!response.url || !response.fileId) {
+            throw new Error('ImageKit upload response did not include a file URL and ID.');
+          }
+
+          file.path = response.url;
+          file.filename = response.name || fileName;
+          req.uploadedMedia[file.fieldname] = response.url;
+        }));
+        const failedUpload = uploadResults.find(result => result.status === 'rejected');
+        if (failedUpload) throw failedUpload.reason;
+        return next();
+      } catch (uploadError) {
+        const cleanupResults = await Promise.allSettled(
+          uploadedToImageKit.map(file => imageKit.files.delete(file.fileId))
+        );
+        cleanupResults.forEach(result => {
+          if (result.status === 'rejected') {
+            console.error('Unable to remove partial ImageKit upload:', {
+              name: result.reason.name,
+              message: result.reason.message
+            });
+          }
+        });
+        return respondToStorageError(res, uploadError);
+      }
     }
 
     if (err instanceof multer.MulterError) {
@@ -225,7 +163,7 @@ const handleMediaUpload = (fields) => (req, res, next) => {
       return res.status(400).json({ success: false, error });
     }
 
-    if (err.message === 'Media uploads are unavailable until ImageKit is configured.') {
+    if (err.message === persistentStorageError) {
       return res.status(503).json({ success: false, error: err.message });
     }
 
@@ -233,20 +171,7 @@ const handleMediaUpload = (fields) => (req, res, next) => {
       return res.status(400).json({ success: false, error: err.message });
     }
 
-    console.error('Media storage failed during upload:', {
-      name: err.name,
-      message: err.message,
-      http_code: err.http_code
-    });
-
-    // Only treat as auth failure if actually using ImageKit
-    const authenticationFailed = imagekitAvailable && (err.http_code === 401 || err.http_code === 403);
-    return res.status(502).json({
-      success: false,
-      error: authenticationFailed
-        ? 'Media storage authentication failed. Check the ImageKit credentials configured on the backend.'
-        : 'Media storage could not save this file. Check the backend configuration and retry.'
-    });
+    return respondToStorageError(res, err);
   });
 };
 

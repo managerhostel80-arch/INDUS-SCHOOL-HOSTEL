@@ -490,11 +490,13 @@ function App() {
 
   const getPhotoUrl = (photo) => {
     if (!photo) return null;
-    const base = photo.startsWith('http') ? photo : `${API_BASE_URL}${photo}`;
-    // Use a stable cache-buster based on the photo path, not current time
-    // This prevents unnecessary re-fetches and ensures href/src stay in sync
-    const cacheBuster = photo.split('/').pop().split('.')[0];
-    return `${base}?v=${cacheBuster}`;
+    const base = /^https?:\/\//i.test(photo)
+      ? photo
+      : `${API_BASE_URL}/${String(photo).replace(/^\/+/, '')}`;
+    const filePath = base.split('?')[0];
+    const cacheBuster = filePath.split('/').pop().split('.')[0];
+    const separator = base.includes('?') ? '&' : '?';
+    return `${base}${separator}v=${encodeURIComponent(cacheBuster)}`;
   };
 
   const getVideoUrl = (video) => {
@@ -566,7 +568,7 @@ function App() {
 
   if (!isLoggedIn) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: 'linear-gradient(rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.35)), url("/school-background.jpg") center / cover no-repeat', fontFamily: 'Arial, sans-serif' }}>
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: 'linear-gradient(rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.35)), url("/school-background.png") center / cover no-repeat', fontFamily: 'Arial, sans-serif' }}>
         <section style={{ width: '100%', maxWidth: '460px', padding: '28px', boxSizing: 'border-box', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.95)', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}>
           <header style={{ marginBottom: '24px', textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
