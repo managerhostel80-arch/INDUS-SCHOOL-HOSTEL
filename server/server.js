@@ -22,6 +22,7 @@ app.use(express.json({ limit: '50mb' }));
 
 const allowedOrigins = [
   'http://localhost:5173',
+  'http://127.0.0.1:4173',
   'https://indus-school-hostel-git-master-managerhostel80-arch.vercel.app',
 ];
 
