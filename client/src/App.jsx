@@ -89,6 +89,8 @@ function App() {
   const [completedDeleteCategory, setCompletedDeleteCategory] = useState('All');
   const [isDeletingCompleted, setIsDeletingCompleted] = useState(false);
   const [submittedRequest, setSubmittedRequest] = useState(null);
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState('');
 
   const [formData, setFormData] = useState({
     category: 'Electrical',
@@ -236,16 +238,19 @@ function App() {
 
   const handleReportSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmittingReport) return;
+
+    setIsSubmittingReport(true);
+    setReportError('');
     const data = new FormData();
     Object.keys(formData).forEach(key => {
       if (formData[key]) data.append(key, formData[key]);
     });
     try {
       const res = await fetch(`${API_BASE_URL}/api/requests`, { method: 'POST', body: data });
-      const result = await res.json();
+      const result = await readApiJson(res, 'Could not submit the complaint');
       if (!res.ok || !result?.success) {
-        window.alert(result.error || 'Could not submit the complaint.');
-        return;
+        throw new Error(result?.error || 'Could not submit the complaint.');
       }
       setSubmittedRequest(result.data);
       setActiveTab('success-screen');
@@ -254,6 +259,9 @@ function App() {
       await fetchData();
     } catch (err) {
       console.error('Submission error:', err);
+      setReportError(err.message || 'Could not reach the server. Please try again.');
+    } finally {
+      setIsSubmittingReport(false);
     }
   };
 
@@ -602,8 +610,10 @@ function App() {
     const base = /^https?:\/\//i.test(photo)
       ? photo
       : `${API_BASE_URL}/${String(photo).replace(/^\/+/, '')}`;
+    const filePath = base.split('?')[0];
+    const cacheBuster = filePath.split('/').pop().split('.')[0];
     const separator = base.includes('?') ? '&' : '?';
-    return `${base}${separator}t=${Date.now()}`;
+    return `${base}${separator}v=${encodeURIComponent(cacheBuster)}`;
   };
 
   const getVideoUrl = (video) => {
@@ -955,7 +965,10 @@ function App() {
                 </p>
                 {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '11px' }}>{cameraError}</p>}
               </div>
-              <button type="submit" style={{ padding: '10px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px' }}>Submit</button>
+              {reportError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{reportError}</p>}
+              <button type="submit" disabled={isSubmittingReport} aria-busy={isSubmittingReport} style={{ padding: '10px', background: isSubmittingReport ? '#6c757d' : '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: isSubmittingReport ? 'wait' : 'pointer' }}>
+                {isSubmittingReport ? 'Submitting...' : 'Submit'}
+              </button>
             </form>
             {cameraStream && (
               <div
