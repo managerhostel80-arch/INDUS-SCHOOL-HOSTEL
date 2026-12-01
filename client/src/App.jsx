@@ -602,10 +602,8 @@ function App() {
     const base = /^https?:\/\//i.test(photo)
       ? photo
       : `${API_BASE_URL}/${String(photo).replace(/^\/+/, '')}`;
-    const filePath = base.split('?')[0];
-    const cacheBuster = filePath.split('/').pop().split('.')[0];
     const separator = base.includes('?') ? '&' : '?';
-    return `${base}${separator}v=${encodeURIComponent(cacheBuster)}`;
+    return `${base}${separator}t=${Date.now()}`;
   };
 
   const getVideoUrl = (video) => {
