@@ -43,7 +43,7 @@ const createRequestWithUniqueId = async (requestData) => {
 // Get all maintenance requests and dashboard stats
 exports.getRequests = async (req, res) => {
   try {
-    const requests = await MaintenanceRequest.find().sort({ createdAt: -1 });
+    const requests = await MaintenanceRequest.find().sort({ createdAt: -1 }).lean();
     
     const stats = {
       new: requests.filter(r => r.status === 'New').length,
