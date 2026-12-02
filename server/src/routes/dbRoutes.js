@@ -6,11 +6,7 @@ const router = express.Router();
 const MaintenanceRequest = require('../models/Request');
 const MaintenanceTeam = require('../models/MaintenanceTeam');
 const PushSubscription = require('../models/PushSubscription');
-const {
-  normalizePrivateKey,
-  parseServiceAccountCredentials,
-  validatePrivateKey
-} = require('../utils/googleServiceAccount');
+const { resolveServiceAccountCredentials } = require('../utils/googleServiceAccount');
 
 const BACKUP_FORMAT = 'indus-hostel-maintenance-backup';
 const DRIVE_BACKUP_PREFIX = 'hostel-maintenance-backup-';
@@ -97,42 +93,16 @@ const createBackup = async () => {
 };
 
 const getGoogleDrive = () => {
-  const encodedCredentials = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64;
   const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
-  const serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
-  const serviceAccountPrivateKey = process.env.GOOGLE_PRIVATE_KEY;
-  const hasJsonCredentials = Boolean(encodedCredentials);
-  const hasSeparateCredentials = Boolean(serviceAccountEmail && serviceAccountPrivateKey);
 
   if (!folderId) {
     throw new Error('Google Drive is missing the GOOGLE_DRIVE_FOLDER_ID setting on the server.');
   }
-  if (!hasJsonCredentials && !hasSeparateCredentials) {
-    throw new Error('Google Drive is missing service-account credentials. Set GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 or both GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY on the server.');
-  }
-
-  let credentials;
-  if (hasJsonCredentials) {
-    try {
-      credentials = parseServiceAccountCredentials(encodedCredentials);
-      validatePrivateKey(credentials.private_key);
-    } catch (error) {
-      if (!hasSeparateCredentials) throw error;
-      credentials = {
-        client_email: serviceAccountEmail,
-        private_key: normalizePrivateKey(serviceAccountPrivateKey)
-      };
-    }
-  } else {
-    credentials = {
-      client_email: serviceAccountEmail,
-      private_key: normalizePrivateKey(serviceAccountPrivateKey)
-    };
-  }
-  if (!credentials.client_email || !credentials.private_key) {
-    throw new Error('The Google Drive service-account credentials are incomplete. Check the email and private key in the server environment.');
-  }
-  if (!hasJsonCredentials) validatePrivateKey(credentials.private_key);
+  const credentials = resolveServiceAccountCredentials({
+    encodedCredentials: process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64,
+    serviceAccountEmail: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+    serviceAccountPrivateKey: process.env.GOOGLE_PRIVATE_KEY
+  });
 
   const auth = new google.auth.GoogleAuth({
     credentials,
