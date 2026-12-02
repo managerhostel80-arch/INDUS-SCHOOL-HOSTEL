@@ -97,8 +97,45 @@ const parseServiceAccountCredentials = value => {
   };
 };
 
+const resolveServiceAccountCredentials = ({
+  encodedCredentials,
+  serviceAccountEmail,
+  serviceAccountPrivateKey
+}) => {
+  const hasSeparateCredentials = Boolean(serviceAccountEmail && serviceAccountPrivateKey);
+  if (!encodedCredentials && !hasSeparateCredentials) {
+    throw new Error('Google Drive is missing service-account credentials. Set GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 or both GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY on the server.');
+  }
+
+  let credentials;
+  if (encodedCredentials) {
+    try {
+      credentials = parseServiceAccountCredentials(encodedCredentials);
+    } catch (error) {
+      if (!hasSeparateCredentials) throw error;
+    }
+  }
+
+  if (!credentials && hasSeparateCredentials) {
+    credentials = {
+      client_email: serviceAccountEmail,
+      private_key: serviceAccountPrivateKey
+    };
+  }
+
+  if (!credentials || !credentials.client_email || !credentials.private_key) {
+    throw new Error('The Google Drive service-account credentials are incomplete. Check the email and private key in the server environment.');
+  }
+
+  return {
+    ...credentials,
+    private_key: validatePrivateKey(credentials.private_key)
+  };
+};
+
 module.exports = {
   normalizePrivateKey,
   parseServiceAccountCredentials,
+  resolveServiceAccountCredentials,
   validatePrivateKey
 };
