@@ -6,6 +6,11 @@ const router = express.Router();
 const MaintenanceRequest = require('../models/Request');
 const MaintenanceTeam = require('../models/MaintenanceTeam');
 const PushSubscription = require('../models/PushSubscription');
+const {
+  normalizePrivateKey,
+  parseServiceAccountCredentials,
+  validatePrivateKey
+} = require('../utils/googleServiceAccount');
 
 const BACKUP_FORMAT = 'indus-hostel-maintenance-backup';
 const DRIVE_BACKUP_PREFIX = 'hostel-maintenance-backup-';
@@ -14,20 +19,6 @@ const backupModels = {
   requests: MaintenanceRequest,
   teamMembers: MaintenanceTeam,
   pushSubscriptions: PushSubscription
-};
-
-const normalizePrivateKey = value => value
-  .trim()
-  .replace(/^["']|["']$/g, '')
-  .replace(/\\n/g, '\n')
-  .replace(/\r\n?/g, '\n');
-
-const validatePrivateKey = value => {
-  try {
-    crypto.createPrivateKey(value);
-  } catch {
-    throw new Error('The Google service-account private key is not valid PEM. Set GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 to the exact service-account JSON (raw JSON or Base64), or configure GOOGLE_PRIVATE_KEY with the complete private key including its BEGIN/END lines. Replace the old key and redeploy the server.');
-  }
 };
 
 const requireBackupKey = (req, res, next) => {
@@ -102,49 +93,6 @@ const createBackup = async () => {
     version: 1,
     exportedAt: exportedAt.toISOString(),
     collections: { requests, teamMembers, pushSubscriptions }
-  };
-};
-
-const parseServiceAccountCredentials = value => {
-  const credentialsValue = value.trim();
-  let credentials;
-
-  if (credentialsValue.startsWith('{')) {
-    try {
-      credentials = JSON.parse(credentialsValue);
-    } catch {
-      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 must contain valid service-account JSON or its Base64-encoded form.');
-    }
-  } else {
-    const base64Value = credentialsValue.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64Value) || base64Value.replace(/=+$/, '').length % 4 === 1) {
-      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 must contain valid service-account JSON or its Base64-encoded form.');
-    }
-
-    const decodedValue = Buffer.from(base64Value, 'base64');
-    const canonicalBase64 = decodedValue.toString('base64').replace(/=+$/, '');
-    if (canonicalBase64 !== base64Value.replace(/=+$/, '')) {
-      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 must contain valid service-account JSON or its Base64-encoded form.');
-    }
-
-    try {
-      credentials = JSON.parse(decodedValue.toString('utf8'));
-    } catch {
-      throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON_BASE64 must contain valid service-account JSON or its Base64-encoded form.');
-    }
-  }
-
-  if (
-    !credentials ||
-    typeof credentials !== 'object' ||
-    typeof credentials.client_email !== 'string' ||
-    typeof credentials.private_key !== 'string'
-  ) {
-    throw new Error('The Google Drive service-account JSON must include client_email and private_key.');
-  }
-  return {
-    ...credentials,
-    private_key: normalizePrivateKey(credentials.private_key)
   };
 };
 
