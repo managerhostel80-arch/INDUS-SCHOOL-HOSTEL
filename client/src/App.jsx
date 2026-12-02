@@ -87,7 +87,6 @@ function App() {
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [requestLoadError, setRequestLoadError] = useState('');
   const [stats, setStats] = useState({ new: 0, accepted: 0, inProgress: 0, completed: 0 });
-  const [filterCategory, setFilterCategory] = useState('All');
   const [completedFilterCategory, setCompletedFilterCategory] = useState('All');
   const [completedDeleteCategory, setCompletedDeleteCategory] = useState('All');
   const [isDeletingCompleted, setIsDeletingCompleted] = useState(false);
@@ -816,7 +815,6 @@ function App() {
     </div>
   );
 
-  const filteredRequests = filterCategory === 'All' ? requests : requests.filter(r => r.category === filterCategory);
   const completedJobs = requests.filter(r => r.status === 'Completed');
   const filteredCompletedJobs = completedFilterCategory === 'All' ? completedJobs : completedJobs.filter(r => r.category === completedFilterCategory);
   const pendingNewComplaintJobs = requests.filter(r => r.status === 'New');
@@ -826,10 +824,6 @@ function App() {
   const complaintsWithPhoto = requests.filter(r => Boolean(r.photo));
   const newComplaintsWithPhoto = pendingNewComplaintJobs.filter(r => Boolean(r.photo));
   const workInProgressJobs = requests.filter(r => r.status === 'Accepted' || r.status === 'In Progress');
-  const requestStatusCounts = filteredRequests.reduce((counts, request) => {
-    counts[request.status] = (counts[request.status] || 0) + 1;
-    return counts;
-  }, {});
 
   if (!isLoggedIn) {
     return (
@@ -901,19 +895,6 @@ function App() {
             {/* 2-Column Grid Cards */}
             <div className="dashboard-grid">
               
-              {/* Overview / Dashboard */}
-              <button onClick={() => setActiveTab('dashboard')} className="dashboard-card dashboard-card-blue">
-                <div className="dashboard-card-content">
-                  <div className="dashboard-card-icon">📊</div>
-                  <div className="dashboard-card-copy">
-                    <h4 className="dashboard-card-title">Overview</h4>
-                    <p className="dashboard-card-subtitle">Dashboard</p>
-                  </div>
-                </div>
-                <div className="dashboard-card-arrow">›</div>
-                {requests.length > 0 && <span className="dashboard-badge">{requests.length}</span>}
-              </button>
-
               {/* Report a Problem */}
               <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-green">
                 <div className="dashboard-card-content">
@@ -963,19 +944,6 @@ function App() {
                 </div>
                 <div className="dashboard-card-arrow">›</div>
                 {completedJobs.length > 0 && <span className="dashboard-badge">{completedJobs.length}</span>}
-              </button>
-
-              {/* All Requests */}
-              <button onClick={() => setActiveTab('dashboard')} className="dashboard-card dashboard-card-cyan">
-                <div className="dashboard-card-content">
-                  <div className="dashboard-card-icon">📋</div>
-                  <div className="dashboard-card-copy">
-                    <h4 className="dashboard-card-title">All Requests</h4>
-                    <p className="dashboard-card-subtitle">Complete History</p>
-                  </div>
-                </div>
-                <div className="dashboard-card-arrow">›</div>
-                {requests.length > 0 && <span className="dashboard-badge">{requests.length}</span>}
               </button>
 
               {/* Admin Settings (Full Width Span) */}
@@ -1235,59 +1203,6 @@ function App() {
                 </div>
               </details>
             )}
-          </div>
-        )}
-
-        {/* REQUESTS LIST TAB (All Requests) */}
-        {activeTab === 'dashboard' && (
-          <div>
-            <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
-            <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>
-              All Requests ({filteredRequests.length})
-            </h3>
-            
-            <div className="completed-category-filter">
-              <label htmlFor="all-requests-category-filter-select">Filter by category</label>
-              <select
-                id="all-requests-category-filter-select"
-                value={filterCategory}
-                onChange={event => setFilterCategory(event.target.value)}
-              >
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(cat => (
-                  <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px', marginBottom: '10px' }}>
-              {[
-                ['New', '#fff3cd', '#664d03'],
-                ['Accepted', '#cfe2ff', '#084298'],
-                ['Work in Progress', '#e2f0d9', '#276749'],
-                ['Completed', '#d1e7dd', '#0f5132']
-              ].map(([status, background, color]) => (
-                <div key={status} style={{ background, color, padding: '8px', borderRadius: '6px' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 'bold' }}>{status.toUpperCase()}</div>
-                  <div style={{ fontSize: '16px', fontWeight: 'bold' }}>{requestStatusCounts[status] || 0}</div>
-                </div>
-              ))}
-            </div>
-            {filteredRequests.length === 0 ? (
-              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '12px', color: requestLoadError ? '#b02a37' : '#666' }}>
-                {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No requests found.'}
-              </p>
-            ) : filteredRequests.map(req => (
-              <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <strong>{req.requestId} - {req.category}</strong>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {getUrgencyBadge(req.urgencyLevel)}
-                    <b>{req.status}</b>
-                  </span>
-                </div>
-                {renderRequestDetails(req)}
-              </div>
-            ))}
           </div>
         )}
 
