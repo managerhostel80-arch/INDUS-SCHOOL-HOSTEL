@@ -833,8 +833,8 @@ function App() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
               <img src="/school-logo-left.png" alt="Logo Left" style={{ width: '45px', height: '45px', objectFit: 'contain', flexShrink: 0 }} />
               <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
-                <h1 style={{ margin: '0 0 4px 0', color: '#1e40af', fontSize: '14px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>Montessori Indus Residential School</h1>
-                <p style={{ margin: 0, color: '#333', fontSize: '7px', fontWeight: 'bold' }}>Hostel 360 – Maintenance System</p>
+                <h1 style={{ margin: '0 0 4px 0', color: '#1e40af', fontSize: '14px', fontWeight: 'bold', whiteSpace: 'normal', lineHeight: 1.2 }}>Montessori Indus<br />Residential School</h1>
+                <p style={{ margin: 0, color: '#333', fontSize: '7px', fontWeight: 'bold' }}>INDUS 360 – Maintenance System</p>
               </div>
               <img src="/school-logo-right.jpg" alt="Logo Right" style={{ width: '45px', height: '45px', objectFit: 'contain', flexShrink: 0 }} />
             </div>
@@ -863,7 +863,7 @@ function App() {
           </div>
           <div className="app-header-copy">
             <h2>Montessori Indus<br />Residential School</h2>
-            <p>Hostel 360 – Maintenance Management System</p>
+            <p>INDUS 360 – Maintenance Management System</p>
           </div>
           <div className="app-header-side app-header-side-right">
             <img className="app-header-logo" src="/school-logo-right.jpg" alt="Montessori Golden Jubilee logo" />
