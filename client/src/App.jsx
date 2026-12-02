@@ -1006,26 +1006,20 @@ function App() {
               </div>
               <div className="quick-stats-row">
                 <div className="quick-stat-box">
-                  <div className="quick-stat-label"><span>📋</span> Total</div>
-                  <div className="quick-stat-value">{requests.length}</div>
-                </div>
-                <div className="quick-stat-box">
                   <div className="quick-stat-label"><span>🕒</span> New</div>
                   <div className="quick-stat-value" style={{ color: '#d97706' }}>{stats.new}</div>
                 </div>
                 <div className="quick-stat-box">
-                  <div className="quick-stat-label"><span>🔧</span> In Progress</div>
-                  <div className="quick-stat-value" style={{ color: '#7c3aed' }}>{stats.inProgress}</div>
+                  <div className="quick-stat-label"><span>📥</span> Accepted</div>
+                  <div className="quick-stat-value" style={{ color: '#084298' }}>{stats.accepted}</div>
                 </div>
                 <div className="quick-stat-box">
                   <div className="quick-stat-label"><span>✅</span> Completed</div>
                   <div className="quick-stat-value" style={{ color: '#0f766e' }}>{completedJobs.length}</div>
                 </div>
                 <div className="quick-stat-box">
-                  <div className="quick-stat-label"><span>⚠️</span> Urgent</div>
-                  <div className="quick-stat-value" style={{ color: '#dc3545' }}>
-                    {requests.filter(r => r.urgencyLevel === 'Urgent').length}
-                  </div>
+                  <div className="quick-stat-label"><span>📋</span> Total</div>
+                  <div className="quick-stat-value">{requests.length}</div>
                 </div>
               </div>
             </div>
