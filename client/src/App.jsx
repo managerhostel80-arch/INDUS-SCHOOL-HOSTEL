@@ -1418,7 +1418,7 @@ function App() {
                         {updatingRequests[req._id]
                           ? 'Saving photo, video, and completion...'
                           : hasCompletedPhoto && hasCompletionVideo
-                            ? 'Mark Done'
+                            ? 'Save'
                             : 'Upload Photo and Video to Enable'}
                       </button>
                     </div>
