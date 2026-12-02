@@ -4,7 +4,8 @@
   "description": "Backend for Indus Hostel Maintenance System",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@imagekit/nodejs": "^7.15.0",
