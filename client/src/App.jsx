@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://indus-school-hostel.onrender.com').replace(/\/+$/, '');
+const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
 const BLOCKED_NOTIFICATION_MESSAGE = 'Notifications are blocked on this device. In Chrome, open Settings > Site settings > Notifications and allow this site. For an installed shortcut, also check Android Settings > Apps > Hostel 360 > Notifications. Reopen the app and tap Enable notifications again.';
 
 const readApiJson = async (response, action) => {
@@ -115,12 +116,19 @@ function App() {
   const [cameraStream, setCameraStream] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [cameraFacingMode, setCameraFacingMode] = useState('environment');
+  const [completionCameraStream, setCompletionCameraStream] = useState(null);
+  const [completionCameraRequestId, setCompletionCameraRequestId] = useState(null);
+  const [completionCameraMode, setCompletionCameraMode] = useState(null);
+  const [completionCameraError, setCompletionCameraError] = useState('');
+  const [completionCameraFacingMode, setCompletionCameraFacingMode] = useState('environment');
+  const [isRecordingCompletionVideo, setIsRecordingCompletionVideo] = useState(false);
   const [backupKey, setBackupKey] = useState('');
   const [backupStatus, setBackupStatus] = useState('');
   const [isHandlingBackup, setIsHandlingBackup] = useState(false);
-
-
   const cameraVideoRef = useRef(null);
+  const completionCameraVideoRef = useRef(null);
+  const completionRecorderRef = useRef(null);
+  const completionCameraSessionRef = useRef(0);
   const reportPhotoInputRef = useRef(null);
   const restoreBackupInputRef = useRef(null);
   const apiWarmupAtRef = useRef(0);
@@ -167,6 +175,20 @@ function App() {
       videoElement.srcObject = null;
     };
   }, [cameraStream]);
+
+  useEffect(() => {
+    if (!completionCameraStream || !completionCameraVideoRef.current) return undefined;
+    const videoElement = completionCameraVideoRef.current;
+    videoElement.srcObject = completionCameraStream;
+    videoElement.play().catch(error => {
+      console.error('Unable to start completion camera preview:', error);
+      setCompletionCameraError('Camera preview could not start. Check browser permissions.');
+    });
+    return () => {
+      completionCameraStream.getTracks().forEach(track => track.stop());
+      videoElement.srcObject = null;
+    };
+  }, [completionCameraStream]);
 
   const fetchData = async () => {
     setIsLoadingRequests(true);
@@ -342,6 +364,196 @@ function App() {
     setCameraError('');
   };
 
+  const startCompletionCamera = async (requestId, mode, facingMode = completionCameraFacingMode) => {
+    const cameraSession = completionCameraSessionRef.current + 1;
+    completionCameraSessionRef.current = cameraSession;
+    setCompletionCameraRequestId(requestId);
+    setCompletionCameraMode(mode);
+    setCompletionCameraFacingMode(facingMode);
+    setCompletionCameraError('');
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCompletionCameraError('Camera capture is not supported by this browser.');
+      return;
+    }
+    if (mode === 'video' && typeof window.MediaRecorder !== 'function') {
+      setCompletionCameraError('Video recording is not supported by this browser. Use the upload option instead.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: mode === 'video',
+        video: { facingMode: { ideal: facingMode } }
+      });
+      if (completionCameraSessionRef.current !== cameraSession) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      setCompletionCameraStream(stream);
+    } catch (error) {
+      if (completionCameraSessionRef.current !== cameraSession) return;
+      console.error('Unable to open completion camera:', error);
+      setCompletionCameraError('Could not open the camera. Check browser permissions and try again.');
+    }
+  };
+
+  const switchCompletionCamera = async (facingMode) => {
+    if (
+      isRecordingCompletionVideo ||
+      facingMode === completionCameraFacingMode ||
+      !completionCameraRequestId ||
+      !completionCameraMode
+    ) return;
+
+    completionCameraStream?.getTracks().forEach(track => track.stop());
+    setCompletionCameraStream(null);
+    await startCompletionCamera(completionCameraRequestId, completionCameraMode, facingMode);
+  };
+
+  const closeCompletionCamera = useCallback(() => {
+    completionCameraSessionRef.current += 1;
+    const session = completionRecorderRef.current;
+    if (session) {
+      session.cancelled = true;
+      completionRecorderRef.current = null;
+      if (session.recorder.state !== 'inactive') session.recorder.stop();
+    }
+    setIsRecordingCompletionVideo(false);
+    setCompletionCameraStream(null);
+    setCompletionCameraRequestId(null);
+    setCompletionCameraMode(null);
+    setCompletionCameraError('');
+  }, []);
+
+  const captureCompletionPhoto = () => {
+    const requestId = completionCameraRequestId;
+    const video = completionCameraVideoRef.current;
+    if (!requestId || !video) return;
+    if (!video.videoWidth || !video.videoHeight) {
+      setCompletionCameraError('Camera preview is not ready yet. Please wait and try again.');
+      return;
+    }
+
+    const cameraSession = completionCameraSessionRef.current;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      setCompletionCameraError('Photo could not be captured. Please try again.');
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(blob => {
+      if (completionCameraSessionRef.current !== cameraSession) return;
+      if (!blob) {
+        setCompletionCameraError('Photo could not be captured. Please try again.');
+        return;
+      }
+      if (blob.size > MAX_MEDIA_SIZE) {
+        setCompletionCameraError('Captured photo must be 20 MB or smaller.');
+        return;
+      }
+
+      const photo = new File([blob], `completion-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      setCompletionData(previous => ({
+        ...previous,
+        [requestId]: { ...(previous[requestId] || {}), completionPhoto: photo }
+      }));
+      closeCompletionCamera();
+    }, 'image/jpeg', 0.9);
+  };
+
+  const startCompletionVideoRecording = () => {
+    const requestId = completionCameraRequestId;
+    if (!requestId || !completionCameraStream || completionRecorderRef.current) return;
+
+    const Recorder = window.MediaRecorder;
+    const mimeType = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      .find(type => Recorder.isTypeSupported?.(type));
+    if (!mimeType) {
+      setCompletionCameraError('Video recording is not supported by this browser. Use the upload option instead.');
+      return;
+    }
+
+    let recorder;
+    try {
+      recorder = new Recorder(completionCameraStream, { mimeType });
+    } catch (error) {
+      console.error('Unable to start completion video recording:', error);
+      setCompletionCameraError('Video recording could not start. Please try again.');
+      return;
+    }
+
+    const cameraSession = completionCameraSessionRef.current;
+    const session = { recorder, cancelled: false, chunks: [], totalSize: 0 };
+    completionRecorderRef.current = session;
+    setCompletionCameraError('');
+    recorder.ondataavailable = event => {
+      if (session.cancelled || !event.data.size) return;
+      session.chunks.push(event.data);
+      session.totalSize += event.data.size;
+      if (session.totalSize > MAX_MEDIA_SIZE && recorder.state === 'recording') recorder.stop();
+    };
+    recorder.onerror = event => {
+      console.error('Completion video recording failed:', event.error);
+      session.cancelled = true;
+      setCompletionCameraError('Video recording failed. Please try again or upload a video.');
+      if (recorder.state === 'recording') recorder.stop();
+    };
+    recorder.onstop = () => {
+      setIsRecordingCompletionVideo(false);
+      if (completionRecorderRef.current === session) completionRecorderRef.current = null;
+      if (session.cancelled || completionCameraSessionRef.current !== cameraSession) return;
+
+      const blob = new Blob(session.chunks, { type: recorder.mimeType || mimeType });
+      session.chunks = [];
+      if (blob.size > MAX_MEDIA_SIZE) {
+        setCompletionCameraError('Recorded video exceeded 20 MB. Record a shorter clip and try again.');
+        return;
+      }
+      if (!blob.size) {
+        setCompletionCameraError('No video was recorded. Please try again.');
+        return;
+      }
+
+      const type = blob.type.toLowerCase().split(';')[0];
+      if (type !== 'video/mp4' && type !== 'video/webm') {
+        setCompletionCameraError('This browser produced an unsupported video format. Use the upload option instead.');
+        return;
+      }
+      const extension = type === 'video/mp4' ? 'mp4' : 'webm';
+      const video = new File([blob], `completion-${Date.now()}.${extension}`, { type });
+      setCompletionData(previous => ({
+        ...previous,
+        [requestId]: { ...(previous[requestId] || {}), completionVideo: video }
+      }));
+      closeCompletionCamera();
+    };
+
+    try {
+      recorder.start(1000);
+      setIsRecordingCompletionVideo(true);
+    } catch (error) {
+      session.cancelled = true;
+      completionRecorderRef.current = null;
+      console.error('Unable to start completion video recording:', error);
+      setCompletionCameraError('Video recording could not start. Please try again.');
+    }
+  };
+
+  const stopCompletionVideoRecording = () => {
+    const session = completionRecorderRef.current;
+    if (session?.recorder.state === 'recording') session.recorder.stop();
+  };
+
+  useEffect(() => {
+    if (activeTab !== 'electrician-in-progress' && completionCameraRequestId) {
+      closeCompletionCamera();
+    }
+  }, [activeTab, completionCameraRequestId, closeCompletionCamera]);
+
   const updateStatus = async (id, status, isCompletion = false, assignedName = null, assignedMobile = null) => {
     if (updatingRequests[id]) return;
     const data = isCompletion ? new FormData() : {
@@ -381,10 +593,11 @@ function App() {
       try {
         result = responseBody ? JSON.parse(responseBody) : null;
       } catch {}
-      if (!res.ok || !result?.success) {
+      if (!res.ok || !result?.success || !result?.data) {
         window.alert(result?.error || 'Could not update request.');
         return;
       }
+      setRequests(previous => previous.map(request => request._id === id ? result.data : request));
       await fetchData();
       if (isCompletion) {
         setCompletionData(previous => {
@@ -606,7 +819,11 @@ function App() {
   const filteredRequests = filterCategory === 'All' ? requests : requests.filter(r => r.category === filterCategory);
   const completedJobs = requests.filter(r => r.status === 'Completed');
   const filteredCompletedJobs = completedFilterCategory === 'All' ? completedJobs : completedJobs.filter(r => r.category === completedFilterCategory);
-  const newComplaintJobs = requests.filter(r => r.status === 'New');
+  const pendingNewComplaintJobs = requests.filter(r => r.status === 'New');
+  const acceptedComplaintJobs = requests.filter(r => r.status === 'Accepted');
+  const newComplaintJobs = requests.filter(r => r.status === 'New' || r.status === 'Accepted');
+  const complaintsWithPhoto = requests.filter(r => Boolean(r.photo));
+  const newComplaintsWithPhoto = pendingNewComplaintJobs.filter(r => Boolean(r.photo));
   const workInProgressJobs = requests.filter(r => r.status === 'Accepted' || r.status === 'In Progress');
   const requestStatusCounts = filteredRequests.reduce((counts, request) => {
     counts[request.status] = (counts[request.status] || 0) + 1;
@@ -959,12 +1176,17 @@ function App() {
           <div>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>New Complaints</h3>
+            {(requests.length > 0 || (!isLoadingRequests && !requestLoadError)) && (
+              <p role="status" style={{ margin: '0 0 10px', padding: '8px', background: '#f4f6f9', borderRadius: '4px', fontSize: '12px' }}>
+                New: {pendingNewComplaintJobs.length} · Accepted: {acceptedComplaintJobs.length} · Complaints with photos: {complaintsWithPhoto.length} of {requests.length} (new with photos: {newComplaintsWithPhoto.length})
+              </p>
+            )}
             {isLoadingRequests && requests.length === 0 ? (
               <p role="status" style={{ fontSize: '12px' }}>Connecting to the server and loading complaints...</p>
             ) : requestLoadError && requests.length === 0 ? (
               <p role="alert" style={{ fontSize: '12px', color: '#b02a37' }}>Could not load complaints: {requestLoadError}</p>
             ) : newComplaintJobs.length === 0 ? (
-              <p style={{ fontSize: '12px' }}>No new complaints.</p>
+              <p style={{ fontSize: '12px' }}>No new or accepted complaints.</p>
             ) : newComplaintJobs.map(req => {
               const tech = selectedTechs[req._id] || { name: '', mobile: '' };
               return (
@@ -974,9 +1196,29 @@ function App() {
                     {getUrgencyBadge(req.urgencyLevel)}
                   </div>
                   {renderRequestDetails(req)}
-                  <input type="text" placeholder="Tech Name" value={tech.name} onChange={e => setSelectedTechs({...selectedTechs, [req._id]: { ...tech, name: e.target.value }})} style={{...inputStyle, margin: '4px 0'}} />
-                  <input type="tel" placeholder="Tech Mobile" value={tech.mobile} onChange={e => setSelectedTechs({...selectedTechs, [req._id]: { ...tech, mobile: e.target.value }})} style={{...inputStyle, marginBottom: '6px'}} />
-                  <button onClick={() => updateStatus(req._id, 'Accepted', false, tech.name, tech.mobile)} style={{ width: '100%', padding: '8px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold' }}>Accept</button>
+                  {req.status === 'New' ? (
+                    <>
+                      <input type="text" placeholder="Tech Name" value={tech.name} onChange={e => setSelectedTechs({...selectedTechs, [req._id]: { ...tech, name: e.target.value }})} style={{...inputStyle, margin: '4px 0'}} />
+                      <input type="tel" placeholder="Tech Mobile" value={tech.mobile} onChange={e => setSelectedTechs({...selectedTechs, [req._id]: { ...tech, mobile: e.target.value }})} style={{...inputStyle, marginBottom: '6px'}} />
+                      <button
+                        type="button"
+                        onClick={() => updateStatus(req._id, 'Accepted', false, tech.name, tech.mobile)}
+                        disabled={Boolean(updatingRequests[req._id])}
+                        style={{ width: '100%', padding: '8px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: updatingRequests[req._id] ? 'wait' : 'pointer' }}
+                      >
+                        {updatingRequests[req._id] ? 'Saving...' : 'Accept'}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      aria-label={`Complaint ${req.requestId} accepted`}
+                      style={{ width: '100%', padding: '8px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'default' }}
+                    >
+                      Accepted
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -1058,14 +1300,6 @@ function App() {
                   </div>
                   <p style={{ margin: '3px 0' }}>Reported by: {req.reportedByName || 'N/A'}</p>
                   <p style={{ margin: '3px 0' }}>Taken by: {req.assignedName || 'Not assigned'}</p>
-                  {req.photo && (
-                    <div style={{ margin: '8px 0' }}>
-                      <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>Complaint Photo</div>
-                      <a href={getPhotoUrl(req.photo)} target="_blank" rel="noreferrer">
-                        <img src={getPhotoUrl(req.photo)} alt={`Complaint photo for ${req.requestId}`} loading="lazy" decoding="async" style={{ display: 'block', width: '100%', maxHeight: '240px', objectFit: 'contain', borderRadius: '4px', background: '#f4f6f9' }} />
-                      </a>
-                    </div>
-                  )}
                   {req.status === 'Accepted' && (
                     <button onClick={() => updateStatus(req._id, 'In Progress')} style={{ width: '100%', padding: '6px', background: '#0dcaf0', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: 'pointer' }}>Start</button>
                   )}
@@ -1081,6 +1315,14 @@ function App() {
                         onChange={e => setCompletionData({...completionData, [req._id]: { ...(completionData[req._id] || {}), completionPhoto: e.target.files[0] }})}
                         style={{...inputStyle, margin: '4px 0'}}
                       />
+                      <button
+                        type="button"
+                        onClick={() => startCompletionCamera(req._id, 'photo')}
+                        disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== req._id)}
+                        style={{ width: '100%', padding: '7px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
+                      >
+                        Take Completed Work Photo with Camera
+                      </button>
                       {hasCompletedPhoto && (
                         <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
                           ✓ Completed photo attached: {completionData[req._id].completionPhoto.name}
@@ -1095,7 +1337,7 @@ function App() {
                         accept="video/mp4,video/webm,video/quicktime"
                         onChange={e => {
                           const video = e.target.files?.[0];
-                          if (video && video.size > 20 * 1024 * 1024) {
+                          if (video && video.size > MAX_MEDIA_SIZE) {
                             e.target.value = '';
                             setCompletionData(previous => ({
                               ...previous,
@@ -1112,10 +1354,30 @@ function App() {
                         }}
                         style={{...inputStyle, margin: '4px 0'}}
                       />
+                      <button
+                        type="button"
+                        onClick={() => startCompletionCamera(req._id, 'video')}
+                        disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== req._id)}
+                        style={{ width: '100%', padding: '7px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
+                      >
+                        Record Completion Video with Camera
+                      </button>
                       <p style={{ margin: '0 0 6px', color: '#666', fontSize: '11px' }}>Maximum video size: 20 MB.</p>
                       {hasCompletionVideo && (
                         <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
                           Completion video attached: {completionData[req._id].completionVideo.name}
+                        </p>
+                      )}
+                      {completionCameraRequestId === req._id && completionCameraError && !completionCameraStream && (
+                        <p role="alert" style={{ margin: '6px 0', color: '#b02a37', fontSize: '11px' }}>
+                          {completionCameraError}
+                          <button
+                            type="button"
+                            onClick={closeCompletionCamera}
+                            style={{ marginLeft: '6px', padding: '2px 5px' }}
+                          >
+                            Dismiss
+                          </button>
                         </p>
                       )}
                       <input type="text" placeholder="Remarks" onChange={e => setCompletionData({...completionData, [req._id]: { ...(completionData[req._id] || {}), remarks: e.target.value }})} style={{...inputStyle, marginBottom: '6px'}} />
@@ -1140,6 +1402,73 @@ function App() {
                             ? 'Mark Done'
                             : 'Upload Photo and Video to Enable'}
                       </button>
+                    </div>
+                  )}
+                  {completionCameraRequestId === req._id && completionCameraStream && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby={`completion-camera-title-${req._id}`}
+                      style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0, 0, 0, 0.88)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: '16px', boxSizing: 'border-box' }}
+                    >
+                      <h3 id={`completion-camera-title-${req._id}`} style={{ color: 'white', margin: '0 0 12px' }}>
+                        {completionCameraMode === 'photo' ? 'Take Completed Work Photo' : 'Record Completion Video'}
+                      </h3>
+                      <video
+                        ref={completionCameraVideoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        aria-label="Live completion camera preview"
+                        style={{ width: '100%', maxWidth: '640px', maxHeight: '65vh', objectFit: 'contain', background: '#111', borderRadius: '8px' }}
+                      />
+                      {completionCameraError && <p role="alert" style={{ color: 'white', textAlign: 'center' }}>{completionCameraError}</p>}
+                      <div role="group" aria-label="Choose camera" style={{ display: 'flex', gap: '8px', marginTop: '12px', width: '100%', maxWidth: '640px' }}>
+                        <button
+                          type="button"
+                          aria-pressed={completionCameraFacingMode === 'environment'}
+                          disabled={isRecordingCompletionVideo}
+                          onClick={() => switchCompletionCamera('environment')}
+                          style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'environment' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
+                        >
+                          Back Camera
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={completionCameraFacingMode === 'user'}
+                          disabled={isRecordingCompletionVideo}
+                          onClick={() => switchCompletionCamera('user')}
+                          style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'user' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
+                        >
+                          Front Camera
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', gap: '10px', marginTop: '14px', width: '100%', maxWidth: '640px' }}>
+                        {completionCameraMode === 'photo' ? (
+                          <button
+                            type="button"
+                            onClick={captureCompletionPhoto}
+                            style={{ flex: 1, padding: '12px', background: '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
+                          >
+                            Capture Photo
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={isRecordingCompletionVideo ? stopCompletionVideoRecording : startCompletionVideoRecording}
+                            style={{ flex: 1, padding: '12px', background: isRecordingCompletionVideo ? '#dc3545' : '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
+                          >
+                            {isRecordingCompletionVideo ? 'Stop Recording' : 'Start Recording'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={closeCompletionCamera}
+                          style={{ flex: 1, padding: '12px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
+                        >
+                          {isRecordingCompletionVideo ? 'Discard and Close' : 'Cancel'}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
