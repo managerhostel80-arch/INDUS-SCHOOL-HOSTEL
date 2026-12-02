@@ -25,4 +25,6 @@ const maintenanceRequestSchema = new mongoose.Schema({
   completedAt: { type: Date }
 }, { timestamps: true });
 
+maintenanceRequestSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model('MaintenanceRequest', maintenanceRequestSchema);
