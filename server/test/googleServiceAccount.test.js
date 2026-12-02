@@ -4,6 +4,7 @@ const { generateKeyPairSync } = require('node:crypto');
 const {
   normalizePrivateKey,
   parseServiceAccountCredentials,
+  resolveServiceAccountCredentials,
   validatePrivateKey
 } = require('../src/utils/googleServiceAccount');
 
@@ -42,4 +43,26 @@ test('rejects invalid private keys with a safe configuration message', () => {
     () => validatePrivateKey('not-a-private-key'),
     /complete private_key from the downloaded service-account JSON/
   );
+});
+
+test('validates separate credentials when falling back from invalid service-account JSON', () => {
+  assert.throws(
+    () => resolveServiceAccountCredentials({
+      encodedCredentials: 'not valid service-account JSON',
+      serviceAccountEmail: 'backup@example.iam.gserviceaccount.com',
+      serviceAccountPrivateKey: 'not-a-private-key'
+    }),
+    /complete private_key from the downloaded service-account JSON/
+  );
+});
+
+test('uses valid separate credentials when falling back from invalid service-account JSON', () => {
+  const credentials = resolveServiceAccountCredentials({
+    encodedCredentials: 'not valid service-account JSON',
+    serviceAccountEmail: 'backup@example.iam.gserviceaccount.com',
+    serviceAccountPrivateKey: privateKey
+  });
+
+  assert.equal(credentials.client_email, 'backup@example.iam.gserviceaccount.com');
+  assert.equal(credentials.private_key, privateKey.trim());
 });
