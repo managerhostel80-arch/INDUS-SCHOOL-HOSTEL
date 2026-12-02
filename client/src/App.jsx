@@ -83,7 +83,7 @@ function App() {
   const [loginError, setLoginError] = useState('');
   const [activeTab, setActiveTab] = useState('admin-dashboard');
   const [requests, setRequests] = useState([]);
-    const [isLoadingRequests, setIsLoadingRequests] = useState(false);
+  const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [requestLoadError, setRequestLoadError] = useState('');
   const [stats, setStats] = useState({ new: 0, accepted: 0, inProgress: 0, completed: 0 });
   const [filterCategory, setFilterCategory] = useState('All');
@@ -123,7 +123,7 @@ function App() {
   const cameraVideoRef = useRef(null);
   const reportPhotoInputRef = useRef(null);
   const restoreBackupInputRef = useRef(null);
-    const apiWarmupAtRef = useRef(0);
+  const apiWarmupAtRef = useRef(0);
 
   const warmApi = useCallback(() => {
     const now = Date.now();
