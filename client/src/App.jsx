@@ -822,6 +822,7 @@ function App() {
   const pendingNewComplaintJobs = requests.filter(r => r.status === 'New');
   const acceptedComplaintJobs = requests.filter(r => r.status === 'Accepted');
   const newComplaintJobs = requests.filter(r => r.status === 'New' || r.status === 'Accepted');
+  const complaintHistoryJobs = requests.filter(r => r.status === 'In Progress' || r.status === 'Completed');
   const complaintsWithPhoto = requests.filter(r => Boolean(r.photo));
   const newComplaintsWithPhoto = pendingNewComplaintJobs.filter(r => Boolean(r.photo));
   const workInProgressJobs = requests.filter(r => r.status === 'Accepted' || r.status === 'In Progress');
@@ -1222,6 +1223,24 @@ function App() {
                 </div>
               );
             })}
+            {complaintHistoryJobs.length > 0 && (
+              <details style={{ marginTop: '10px', padding: '8px', background: '#f4f6f9', borderRadius: '6px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 'bold', fontSize: '13px' }}>
+                  In Progress and Completed Complaints ({complaintHistoryJobs.length})
+                </summary>
+                <div style={{ marginTop: '8px' }}>
+                  {complaintHistoryJobs.map(req => (
+                    <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <strong>{req.requestId} - {req.category}</strong>
+                        <b>{req.status}</b>
+                      </div>
+                      {renderRequestDetails(req)}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
           </div>
         )}
 
