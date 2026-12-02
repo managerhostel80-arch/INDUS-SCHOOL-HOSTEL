@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://indus-school-hostel.onrender.com').replace(/\/+$/, '');
@@ -83,6 +83,8 @@ function App() {
   const [loginError, setLoginError] = useState('');
   const [activeTab, setActiveTab] = useState('admin-dashboard');
   const [requests, setRequests] = useState([]);
+    const [isLoadingRequests, setIsLoadingRequests] = useState(false);
+  const [requestLoadError, setRequestLoadError] = useState('');
   const [stats, setStats] = useState({ new: 0, accepted: 0, inProgress: 0, completed: 0 });
   const [filterCategory, setFilterCategory] = useState('All');
   const [completedFilterCategory, setCompletedFilterCategory] = useState('All');
@@ -121,6 +123,26 @@ function App() {
   const cameraVideoRef = useRef(null);
   const reportPhotoInputRef = useRef(null);
   const restoreBackupInputRef = useRef(null);
+    const apiWarmupAtRef = useRef(0);
+
+  const warmApi = useCallback(() => {
+    const now = Date.now();
+    if (now - apiWarmupAtRef.current < 60_000) return;
+
+    apiWarmupAtRef.current = now;
+    fetch(`${API_BASE_URL}/`)
+      .then(response => {
+        if (!response.ok) throw new Error(`Warm-up request failed with HTTP ${response.status}.`);
+      })
+      .catch(error => {
+        apiWarmupAtRef.current = 0;
+        console.error('Unable to warm the complaints API:', error);
+      });
+  }, []);
+
+  useEffect(() => {
+    warmApi();
+  }, [warmApi]);
 
   useEffect(() => {
     const updateISTClock = () => {
@@ -147,25 +169,26 @@ function App() {
   }, [cameraStream]);
 
   const fetchData = async () => {
+    setIsLoadingRequests(true);
+    setRequestLoadError('');
     try {
-      const [requestsRes, dbRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/requests`),
-        fetch(`${API_BASE_URL}/api/db/stats`).catch(() => null)
-      ]);
-      const requestsResult = requestsRes ? await requestsRes.json() : null;
-      if (requestsResult?.success) {
-        setRequests(requestsResult.data);
-        setStats(requestsResult.stats);
-        if (Array.isArray(requestsResult.data) && requestsResult.data.length > 0) {
-          setSubmittedRequest(prev => prev ?? requestsResult.data[0]);
-        }
+      const response = await fetch(`${API_BASE_URL}/api/requests`);
+      const result = await response.json();
+      if (!response.ok || !result?.success || !Array.isArray(result.data)) {
+        throw new Error(result?.error || 'Could not load complaints.');
       }
-      if (dbRes) {
-        const dbResult = await dbRes.json();
-        if (dbResult?.success) setDbStats(dbResult.stats);
+
+      setRequests(result.data);
+      setStats(result.stats || { new: 0, accepted: 0, inProgress: 0, completed: 0 });
+      setDbStats({ requests: result.data.length });
+      if (result.data.length > 0) {
+        setSubmittedRequest(previous => previous ?? result.data[0]);
       }
-    } catch (err) {
-      console.error('Error fetching data:', err);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      setRequestLoadError(error instanceof Error ? error.message : 'Could not load complaints.');
+    } finally {
+      setIsLoadingRequests(false);
     }
   };
 
@@ -533,7 +556,7 @@ function App() {
     return (
       <div key={label} style={{ minWidth: 0, width: '100%', maxWidth: '480px' }}>
         <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>{label}</div>
-        <video controls playsInline preload="metadata" aria-label={title} style={{ display: 'block', width: '100%', maxHeight: '280px', borderRadius: '4px', background: '#000' }}>
+        <video controls playsInline preload="none" aria-label={title} style={{ display: 'block', width: '100%', maxHeight: '280px', borderRadius: '4px', background: '#000' }}>
           <source src={videoUrl} />
           Your browser does not support video playback.
         </video>
@@ -549,7 +572,7 @@ function App() {
         {photoUrl ? (
           <a href={photoUrl} target="_blank" rel="noreferrer" style={{ display: 'block', textDecoration: 'none' }}>
             <div style={{ border: '4px solid #0056b3', borderRadius: '8px', padding: '6px', background: '#ffffff', display: 'inline-block', boxShadow: '0 4px 8px rgba(0,0,0,0.15)' }}>
-              <img src={photoUrl} alt={alt} style={{ display: 'block', width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '160px', objectFit: 'contain' }} />
+              <img src={photoUrl} alt={alt} loading="lazy" decoding="async" style={{ display: 'block', width: 'auto', height: 'auto', maxWidth: '100%', maxHeight: '160px', objectFit: 'contain' }} />
             </div>
           </a>
         ) : (
@@ -604,7 +627,7 @@ function App() {
               <img src="/school-logo-right.jpg" alt="Logo Right" style={{ width: '45px', height: '45px', objectFit: 'contain', flexShrink: 0 }} />
             </div>
           </header>
-          <form onSubmit={handleLoginSubmit}>
+          <form onSubmit={handleLoginSubmit} onFocusCapture={warmApi}>
             <label htmlFor="login-username" style={{ display: 'block', marginBottom: '6px', fontWeight: 'bold', fontSize: '12px' }}>Username</label>
             <input id="login-username" name="username" type="text" autoComplete="username" required value={loginData.username} onChange={event => setLoginData({ ...loginData, username: event.target.value })} style={loginInputStyle} />
             <label htmlFor="login-password" style={{ display: 'block', margin: '14px 0 6px', fontWeight: 'bold', fontSize: '12px' }}>Password</label>
@@ -936,7 +959,13 @@ function App() {
           <div>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>New Complaints</h3>
-            {newComplaintJobs.length === 0 ? <p style={{ fontSize: '12px' }}>No new complaints.</p> : newComplaintJobs.map(req => {
+            {isLoadingRequests && requests.length === 0 ? (
+              <p role="status" style={{ fontSize: '12px' }}>Connecting to the server and loading complaints...</p>
+            ) : requestLoadError && requests.length === 0 ? (
+              <p role="alert" style={{ fontSize: '12px', color: '#b02a37' }}>Could not load complaints: {requestLoadError}</p>
+            ) : newComplaintJobs.length === 0 ? (
+              <p style={{ fontSize: '12px' }}>No new complaints.</p>
+            ) : newComplaintJobs.map(req => {
               const tech = selectedTechs[req._id] || { name: '', mobile: '' };
               return (
                 <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
@@ -989,7 +1018,9 @@ function App() {
               ))}
             </div>
             {filteredRequests.length === 0 ? (
-              <p style={{ fontSize: '12px', color: '#666' }}>No requests found.</p>
+              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '12px', color: requestLoadError ? '#b02a37' : '#666' }}>
+                {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No requests found.'}
+              </p>
             ) : filteredRequests.map(req => (
               <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -1011,7 +1042,9 @@ function App() {
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Work in Progress</h3>
             {workInProgressJobs.length === 0 ? (
-              <p style={{ fontSize: '12px', color: '#666' }}>No active work found.</p>
+              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '12px', color: requestLoadError ? '#b02a37' : '#666' }}>
+                {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No active work found.'}
+              </p>
             ) : workInProgressJobs.map(req => {
               const hasCompletedPhoto = Boolean(completionData[req._id]?.completionPhoto);
               const hasCompletionVideo = Boolean(completionData[req._id]?.completionVideo);
@@ -1029,7 +1062,7 @@ function App() {
                     <div style={{ margin: '8px 0' }}>
                       <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>Complaint Photo</div>
                       <a href={getPhotoUrl(req.photo)} target="_blank" rel="noreferrer">
-                        <img src={getPhotoUrl(req.photo)} alt={`Complaint photo for ${req.requestId}`} style={{ display: 'block', width: '100%', maxHeight: '240px', objectFit: 'contain', borderRadius: '4px', background: '#f4f6f9' }} />
+                        <img src={getPhotoUrl(req.photo)} alt={`Complaint photo for ${req.requestId}`} loading="lazy" decoding="async" style={{ display: 'block', width: '100%', maxHeight: '240px', objectFit: 'contain', borderRadius: '4px', background: '#f4f6f9' }} />
                       </a>
                     </div>
                   )}
@@ -1131,7 +1164,9 @@ function App() {
             </div>
 
             {filteredCompletedJobs.length === 0 ? (
-              <p style={{ fontSize: '12px', color: '#666' }}>No completed complaints found for this category.</p>
+              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '12px', color: requestLoadError ? '#b02a37' : '#666' }}>
+                {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No completed complaints found for this category.'}
+              </p>
             ) : filteredCompletedJobs.map(req => (
               <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
