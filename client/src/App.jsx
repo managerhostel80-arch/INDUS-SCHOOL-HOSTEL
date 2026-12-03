@@ -1231,7 +1231,7 @@ function App() {
                         type="button"
                         onClick={() => startCompletionCamera(req._id, 'photo')}
                         disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== req._id)}
-                        style={{ width: '100%', padding: '7px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
+                        style={{ width: '100%', padding: '7px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
                       >
                         Take Completed Work Photo with Camera
                       </button>
@@ -1244,7 +1244,7 @@ function App() {
                         type="button"
                         onClick={() => startCompletionCamera(req._id, 'video')}
                         disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== req._id)}
-                        style={{ width: '100%', padding: '7px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
+                        style={{ width: '100%', marginTop: '16px', padding: '7px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
                       >
                         Record Completion Video with Camera
                       </button>
@@ -1273,7 +1273,7 @@ function App() {
                         style={{
                           width: '100%',
                           padding: '8px',
-                          background: updatingRequests[req._id] ? '#6c757d' : '#198754',
+                          background: updatingRequests[req._id] ? '#6c757d' : '#0d6efd',
                           color: 'white',
                           border: 'none',
                           borderRadius: '4px',
