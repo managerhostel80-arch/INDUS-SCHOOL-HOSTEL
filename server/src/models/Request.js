@@ -4,7 +4,7 @@ const maintenanceRequestSchema = new mongoose.Schema({
   requestId: { type: String, required: true, unique: true },
   category: { type: String, required: true },
   location: { type: String, required: true },
-  problemDescription: { type: String, required: true },
+  problemDescription: { type: String, default: '' },
   reportedByName: { type: String, default: '' },
   reportedByMobile: { type: String, default: '' },
   reportedAt: { type: Date }, 

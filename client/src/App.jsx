@@ -1038,8 +1038,8 @@ function App() {
                 <input type="text" value={formData.location} onChange={e => setFormData({...formData, location: e.target.value})} required style={inputStyle} />
               </div>
               <div>
-                <label style={{ fontWeight: 'bold' }}>Description</label>
-                <textarea value={formData.problemDescription} onChange={e => setFormData({...formData, problemDescription: e.target.value})} required style={{...inputStyle, height: '50px'}} />
+                <label style={{ fontWeight: 'bold' }}>Description (Optional)</label>
+                <textarea value={formData.problemDescription} onChange={e => setFormData({...formData, problemDescription: e.target.value})} style={{...inputStyle, height: '50px'}} />
               </div>
               <div>
                 <label style={{ fontWeight: 'bold' }}>Photo</label>
