@@ -1,4 +1,5 @@
 const webpush = require('web-push');
+const MaintenanceRequest = require('../models/Request');
 const PushSubscription = require('../models/PushSubscription');
 
 let vapidConfigured = false;
@@ -44,10 +45,12 @@ exports.notifyNewRequest = async (request) => {
     return;
   }
 
+  const newComplaintCount = await MaintenanceRequest.countDocuments({ status: 'New' });
   const payload = JSON.stringify({
     title: 'New maintenance complaint',
     body: `${request.requestId || 'REQ'}: ${request.category || 'General'} — ${request.location || 'Hostel'}`,
     tag: `maintenance-${request._id || request.requestId || Date.now()}`,
+    badgeCount: newComplaintCount,
     url: '/'
   });
 

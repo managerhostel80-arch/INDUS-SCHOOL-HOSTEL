@@ -200,7 +200,13 @@ function App() {
       }
 
       setRequests(result.data);
-      setStats(result.stats || { new: 0, accepted: 0, inProgress: 0, completed: 0 });
+      const requestStats = result.stats || { new: 0, accepted: 0, inProgress: 0, completed: 0 };
+      setStats(requestStats);
+      if (typeof navigator.setAppBadge === 'function') {
+        navigator.setAppBadge(requestStats.new).catch(error => {
+          console.warn('Unable to update installed app badge:', error);
+        });
+      }
       setDbStats({ requests: result.data.length });
       if (result.data.length > 0) {
         setSubmittedRequest(previous => previous ?? result.data[0]);

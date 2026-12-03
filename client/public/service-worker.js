@@ -16,12 +16,25 @@ self.addEventListener('push', (event) => {
     data: { url: notification.url || '/' }
   };
 
-  event.waitUntil(
+  const notificationTasks = [
     self.registration.showNotification(
       notification.title || 'Hostel maintenance update', 
       options
     )
-  );
+  ];
+
+  if (
+    Number.isSafeInteger(notification.badgeCount) &&
+    typeof self.navigator?.setAppBadge === 'function'
+  ) {
+    notificationTasks.push(
+      self.navigator.setAppBadge(notification.badgeCount).catch(error => {
+        console.warn('Unable to update installed app badge:', error);
+      })
+    );
+  }
+
+  event.waitUntil(Promise.all(notificationTasks));
 });
 
 self.addEventListener('notificationclick', (event) => {
