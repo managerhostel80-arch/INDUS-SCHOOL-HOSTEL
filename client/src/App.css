@@ -83,14 +83,14 @@ body {
 
 .app-header-copy h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.15;
 }
 
 .app-header-copy p {
   margin: 3px 0 0;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -115,7 +115,7 @@ body {
   border-radius: 7px;
   background: #ff3b30;
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(255, 59, 48, 0.2);
 }
@@ -441,11 +441,11 @@ body {
   }
 
   .app-header-copy h2 {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .app-header-copy p {
-    font-size: 6px;
+    font-size: 8px;
   }
 
   .dashboard-card {

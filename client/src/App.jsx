@@ -87,6 +87,7 @@ function App() {
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [requestLoadError, setRequestLoadError] = useState('');
   const [stats, setStats] = useState({ new: 0, accepted: 0, inProgress: 0, completed: 0 });
+  const [newComplaintsFilterCategory, setNewComplaintsFilterCategory] = useState('All');
   const [completedFilterCategory, setCompletedFilterCategory] = useState('All');
   const [completedDeleteCategory, setCompletedDeleteCategory] = useState('All');
   const [isDeletingCompleted, setIsDeletingCompleted] = useState(false);
@@ -128,7 +129,6 @@ function App() {
   const completionCameraVideoRef = useRef(null);
   const completionRecorderRef = useRef(null);
   const completionCameraSessionRef = useRef(0);
-  const reportPhotoInputRef = useRef(null);
   const restoreBackupInputRef = useRef(null);
   const apiWarmupAtRef = useRef(0);
 
@@ -299,7 +299,6 @@ function App() {
       setSubmittedRequest(result.data);
       setActiveTab('success-screen');
       setFormData({ category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null });
-      if (reportPhotoInputRef.current) reportPhotoInputRef.current.value = '';
       await fetchData();
     } catch (err) {
       console.error('Submission error:', err);
@@ -349,9 +348,6 @@ function App() {
         return;
       }
       const photo = new File([blob], `complaint-${Date.now()}.jpg`, { type: 'image/jpeg' });
-      const photoFiles = new DataTransfer();
-      photoFiles.items.add(photo);
-      if (reportPhotoInputRef.current) reportPhotoInputRef.current.files = photoFiles.files;
       setFormData(previous => ({ ...previous, photo }));
       setCameraStream(null);
       setCameraError('');
@@ -809,11 +805,14 @@ function App() {
 
   const completedJobs = requests.filter(r => r.status === 'Completed');
   const filteredCompletedJobs = completedFilterCategory === 'All' ? completedJobs : completedJobs.filter(r => r.category === completedFilterCategory);
-  const pendingNewComplaintJobs = requests.filter(r => r.status === 'New');
-  const acceptedComplaintJobs = requests.filter(r => r.status === 'Accepted');
-  const newComplaintJobs = requests.filter(r => r.status === 'New' || r.status === 'Accepted');
-  const complaintHistoryJobs = requests.filter(r => r.status === 'In Progress' || r.status === 'Completed');
-  const complaintsWithPhoto = requests.filter(r => Boolean(r.photo));
+  const newComplaintCategoryRequests = newComplaintsFilterCategory === 'All'
+    ? requests
+    : requests.filter(r => r.category === newComplaintsFilterCategory);
+  const pendingNewComplaintJobs = newComplaintCategoryRequests.filter(r => r.status === 'New');
+  const acceptedComplaintJobs = newComplaintCategoryRequests.filter(r => r.status === 'Accepted');
+  const newComplaintJobs = newComplaintCategoryRequests.filter(r => r.status === 'New' || r.status === 'Accepted');
+  const complaintHistoryJobs = newComplaintCategoryRequests.filter(r => r.status === 'In Progress' || r.status === 'Completed');
+  const complaintsWithPhoto = newComplaintCategoryRequests.filter(r => Boolean(r.photo));
   const newComplaintsWithPhoto = pendingNewComplaintJobs.filter(r => Boolean(r.photo));
   const workInProgressJobs = requests.filter(r => r.status === 'Accepted' || r.status === 'In Progress');
 
@@ -900,7 +899,7 @@ function App() {
               </button>
 
               {/* New Complaints */}
-              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-amber">
+              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-purple">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">📥</div>
                   <div className="dashboard-card-copy">
@@ -934,7 +933,6 @@ function App() {
                   </div>
                 </div>
                 <div className="dashboard-card-arrow">›</div>
-                {completedJobs.length > 0 && <span className="dashboard-badge">{completedJobs.length}</span>}
               </button>
 
               {/* Admin Settings (Full Width Span) */}
@@ -1042,17 +1040,7 @@ function App() {
                 <textarea value={formData.problemDescription} onChange={e => setFormData({...formData, problemDescription: e.target.value})} style={{...inputStyle, height: '50px'}} />
               </div>
               <div>
-                <label style={{ fontWeight: 'bold' }}>Photo</label>
-                <input
-                  ref={reportPhotoInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={event => setFormData(previous => ({
-                    ...previous,
-                    photo: event.target.files?.[0] || null
-                  }))}
-                  style={inputStyle}
-                />
+                <label style={{ fontWeight: 'bold' }}>Photo (Optional)</label>
                 <button
                   type="button"
                   onClick={startReportCamera}
@@ -1061,7 +1049,7 @@ function App() {
                   Take Photo with Camera
                 </button>
                 <p style={{ margin: '4px 0 0', color: '#666', fontSize: '11px' }}>
-                  Choose a photo above or use the camera button.
+                  Use the camera button to attach a photo.
                 </p>
                 {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '11px' }}>{cameraError}</p>}
               </div>
@@ -1130,9 +1118,21 @@ function App() {
           <div>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>New Complaints</h3>
+            <div className="completed-category-filter">
+              <label htmlFor="new-complaints-category-filter-select">Filter complaints by category</label>
+              <select
+                id="new-complaints-category-filter-select"
+                value={newComplaintsFilterCategory}
+                onChange={event => setNewComplaintsFilterCategory(event.target.value)}
+              >
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(cat => (
+                  <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
+                ))}
+              </select>
+            </div>
             {(requests.length > 0 || (!isLoadingRequests && !requestLoadError)) && (
               <p role="status" style={{ margin: '0 0 10px', padding: '8px', background: '#f4f6f9', borderRadius: '4px', fontSize: '12px' }}>
-                New: {pendingNewComplaintJobs.length} · Accepted: {acceptedComplaintJobs.length} · Complaints with photos: {complaintsWithPhoto.length} of {requests.length} (new with photos: {newComplaintsWithPhoto.length})
+                New: {pendingNewComplaintJobs.length} · Accepted: {acceptedComplaintJobs.length} · Complaints with photos: {complaintsWithPhoto.length} of {newComplaintCategoryRequests.length} (new with photos: {newComplaintsWithPhoto.length})
               </p>
             )}
             {isLoadingRequests && requests.length === 0 ? (
