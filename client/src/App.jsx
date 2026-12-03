@@ -984,26 +984,23 @@ function App() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span>👤</span> {userRole === 'admin' ? 'Admin Panel' : 'Staff Panel'}
               </div>
-              {currentTime && (
-                <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>🕒</span> IST: {currentTime}
-                </div>
-              )}
-            </div>
-
-            <section aria-label="Phone notifications" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', margin: '10px 0', padding: '10px', background: 'white', border: '1px solid #dbe3ee', borderRadius: '8px' }}>
-              <div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                {currentTime && (
+                  <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>🕒</span> IST: {currentTime}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleEnableNotifications}
+                  disabled={isEnablingPush}
+                  style={{ padding: '6px 8px', background: isEnablingPush ? '#6c757d' : '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '11px', cursor: isEnablingPush ? 'wait' : 'pointer' }}
+                >
+                  {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
+                </button>
                 {pushStatus && <span role="status" style={{ display: 'block', marginTop: '3px', color: '#475569', fontSize: '11px' }}>{pushStatus}</span>}
               </div>
-              <button
-                type="button"
-                onClick={handleEnableNotifications}
-                disabled={isEnablingPush}
-                style={{ flexShrink: 0, padding: '8px 10px', background: isEnablingPush ? '#6c757d' : '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '11px', cursor: isEnablingPush ? 'wait' : 'pointer' }}
-              >
-                {isEnablingPush ? 'Enabling...' : 'Enable phone alerts'}
-              </button>
-            </section>
+            </div>
 
             {/* 2-Column Grid Cards */}
             <div className="dashboard-grid">
