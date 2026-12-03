@@ -981,25 +981,26 @@ function App() {
 
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span>👤</span> {userRole === 'admin' ? 'Admin Panel' : 'Staff Panel'}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                {currentTime && (
-                  <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>🕒</span> IST: {currentTime}
-                  </div>
-                )}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>👤</span> {userRole === 'admin' ? 'Admin Panel' : 'Staff Panel'}
+                </div>
                 <button
                   type="button"
+                  className="dashboard-back-button"
                   onClick={handleEnableNotifications}
                   disabled={isEnablingPush}
-                  style={{ padding: '6px 8px', background: isEnablingPush ? '#6c757d' : '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '11px', cursor: isEnablingPush ? 'wait' : 'pointer' }}
+                  style={{ marginBottom: 0 }}
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
-                {pushStatus && <span role="status" style={{ display: 'block', marginTop: '3px', color: '#475569', fontSize: '11px' }}>{pushStatus}</span>}
+                {pushStatus && <span role="status" style={{ color: '#475569', fontSize: '11px' }}>{pushStatus}</span>}
               </div>
+              {currentTime && (
+                <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span>🕒</span> IST: {currentTime}
+                </div>
+              )}
             </div>
 
             {/* 2-Column Grid Cards */}
