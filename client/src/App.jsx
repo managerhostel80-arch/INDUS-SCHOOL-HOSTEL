@@ -127,7 +127,6 @@ function App() {
   const [isHandlingBackup, setIsHandlingBackup] = useState(false);
   const cameraVideoRef = useRef(null);
   const reportCameraSessionRef = useRef(0);
-  const reportPhotoInputRef = useRef(null);
   const completionCameraVideoRef = useRef(null);
   const completionRecorderRef = useRef(null);
   const completionCameraSessionRef = useRef(0);
@@ -314,7 +313,6 @@ function App() {
       setSubmittedRequest(result.data);
       setActiveTab('success-screen');
       setFormData({ category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null });
-      if (reportPhotoInputRef.current) reportPhotoInputRef.current.value = '';
       await fetchData();
     } catch (err) {
       console.error('Submission error:', err);
@@ -327,11 +325,11 @@ function App() {
   const startReportCamera = async (facingMode = cameraFacingMode) => {
     setCameraError('');
     if (!window.isSecureContext) {
-      setCameraError('Camera access requires HTTPS or localhost. You can still use Device Camera.');
+      setCameraError('Camera access requires HTTPS or localhost.');
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('This browser does not support live camera access. Use Device Camera instead.');
+      setCameraError('This browser does not support live camera access.');
       return;
     }
     const cameraSession = reportCameraSessionRef.current + 1;
@@ -343,11 +341,11 @@ function App() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          video: { facingMode: { exact: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }
         });
       } catch (error) {
         if (error?.name !== 'OverconstrainedError' && error?.name !== 'ConstraintNotSatisfiedError') throw error;
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facingMode } } });
       }
       if (reportCameraSessionRef.current !== cameraSession) {
         stream.getTracks().forEach(track => track.stop());
@@ -359,15 +357,15 @@ function App() {
       if (reportCameraSessionRef.current !== cameraSession) return;
       console.error('Unable to open report camera:', error);
       if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') {
-        setCameraError('Camera permission denied. Allow camera access in browser settings, or use Device Camera.');
+        setCameraError('Camera permission denied. Allow camera access in browser settings and try again.');
       } else if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') {
-        setCameraError('No camera was found on this device. Use Device Camera or choose a photo.');
+        setCameraError('No camera was found on this device.');
       } else if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') {
         setCameraError('The camera is busy in another app. Close it and try again.');
       } else if (error?.name === 'NotSupportedError') {
-        setCameraError('Camera access is not supported here. Use Device Camera instead.');
+        setCameraError('Camera access is not supported by this browser.');
       } else {
-        setCameraError('Could not open the camera. Check permissions or use Device Camera.');
+        setCameraError('Could not open the camera. Check permissions and try again.');
       }
     }
   };
@@ -436,10 +434,19 @@ function App() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: mode === 'video',
-        video: { facingMode: { ideal: facingMode } }
-      });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: mode === 'video',
+          video: { facingMode: { exact: facingMode } }
+        });
+      } catch (error) {
+        if (error?.name !== 'OverconstrainedError' && error?.name !== 'ConstraintNotSatisfiedError') throw error;
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: mode === 'video',
+          video: { facingMode: { ideal: facingMode } }
+        });
+      }
       if (completionCameraSessionRef.current !== cameraSession) {
         stream.getTracks().forEach(track => track.stop());
         return;
@@ -1100,35 +1107,18 @@ function App() {
               </div>
               <div>
                 <label style={{ fontWeight: 'bold' }}>Photo (Optional)</label>
-                <input
-                  ref={reportPhotoInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={event => setFormData(previous => ({
-                    ...previous,
-                    photo: event.target.files?.[0] || null
-                  }))}
-                  style={{ display: 'none' }}
-                />
                 <button
                   type="button"
                   onClick={startReportCamera}
-                  style={{ width: '100%', padding: '9px', marginTop: '6px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}
+                  style={{ width: '100%', padding: '7px', marginTop: '6px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}
                 >
                   Take Photo with Camera
                 </button>
-                <button
-                  type="button"
-                  onClick={() => reportPhotoInputRef.current?.click()}
-                  style={{ width: '100%', padding: '9px', marginTop: '6px', background: '#495057', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}
-                >
-                  Use Device Camera
-                </button>
-                <p style={{ margin: '4px 0 0', color: '#666', fontSize: '11px' }}>
-                  Use the live camera or open your device camera.
-                  {formData.photo ? ` Selected: ${formData.photo.name}` : ''}
-                </p>
+                {formData.photo && (
+                  <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
+                    ✓ Photo attached: {formData.photo.name}
+                  </p>
+                )}
                 {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '11px' }}>{cameraError}</p>}
               </div>
               {reportError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{reportError}</p>}
