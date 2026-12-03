@@ -982,15 +982,11 @@ function App() {
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>👤</span> {userRole === 'admin' ? 'Admin Panel' : 'Staff Panel'}
-                </div>
                 <button
                   type="button"
-                  className="dashboard-back-button"
                   onClick={handleEnableNotifications}
                   disabled={isEnablingPush}
-                  style={{ marginBottom: 0 }}
+                  style={{ background: '#FFF44F', color: '#1f2937', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0 }}
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
