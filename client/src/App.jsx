@@ -126,6 +126,8 @@ function App() {
   const [backupStatus, setBackupStatus] = useState('');
   const [isHandlingBackup, setIsHandlingBackup] = useState(false);
   const cameraVideoRef = useRef(null);
+  const reportCameraSessionRef = useRef(0);
+  const reportPhotoInputRef = useRef(null);
   const completionCameraVideoRef = useRef(null);
   const completionRecorderRef = useRef(null);
   const completionCameraSessionRef = useRef(0);
@@ -165,11 +167,18 @@ function App() {
     if (!cameraStream || !cameraVideoRef.current) return undefined;
     const videoElement = cameraVideoRef.current;
     videoElement.srcObject = cameraStream;
-    videoElement.play().catch(error => {
-      console.error('Unable to start camera preview:', error);
-      setCameraError('Camera preview could not start. Check permissions.');
-    });
+    videoElement.muted = true;
+    videoElement.playsInline = true;
+    const playPreview = () => {
+      videoElement.play().catch(error => {
+        console.error('Unable to start camera preview:', error);
+        setCameraError('Camera preview could not start. Tap the preview, or check camera permissions.');
+      });
+    };
+    videoElement.addEventListener('loadedmetadata', playPreview);
+    playPreview();
     return () => {
+      videoElement.removeEventListener('loadedmetadata', playPreview);
       cameraStream.getTracks().forEach(track => track.stop());
       videoElement.srcObject = null;
     };
@@ -305,6 +314,7 @@ function App() {
       setSubmittedRequest(result.data);
       setActiveTab('success-screen');
       setFormData({ category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null });
+      if (reportPhotoInputRef.current) reportPhotoInputRef.current.value = '';
       await fetchData();
     } catch (err) {
       console.error('Submission error:', err);
@@ -316,19 +326,49 @@ function App() {
 
   const startReportCamera = async (facingMode = cameraFacingMode) => {
     setCameraError('');
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera capture not supported.');
+    if (!window.isSecureContext) {
+      setCameraError('Camera access requires HTTPS or localhost. You can still use Device Camera.');
       return;
     }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('This browser does not support live camera access. Use Device Camera instead.');
+      return;
+    }
+    const cameraSession = reportCameraSessionRef.current + 1;
+    reportCameraSessionRef.current = cameraSession;
+    cameraStream?.getTracks().forEach(track => track.stop());
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: facingMode } }
-      });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+      } catch (error) {
+        if (error?.name !== 'OverconstrainedError' && error?.name !== 'ConstraintNotSatisfiedError') throw error;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      }
+      if (reportCameraSessionRef.current !== cameraSession) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       setCameraFacingMode(facingMode);
       setCameraStream(stream);
     } catch (error) {
-      setCameraError('Could not open the camera.');
+      if (reportCameraSessionRef.current !== cameraSession) return;
+      console.error('Unable to open report camera:', error);
+      if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') {
+        setCameraError('Camera permission denied. Allow camera access in browser settings, or use Device Camera.');
+      } else if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') {
+        setCameraError('No camera was found on this device. Use Device Camera or choose a photo.');
+      } else if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') {
+        setCameraError('The camera is busy in another app. Close it and try again.');
+      } else if (error?.name === 'NotSupportedError') {
+        setCameraError('Camera access is not supported here. Use Device Camera instead.');
+      } else {
+        setCameraError('Could not open the camera. Check permissions or use Device Camera.');
+      }
     }
   };
 
@@ -342,11 +382,18 @@ function App() {
 
   const captureReportPhoto = () => {
     const video = cameraVideoRef.current;
-    if (!video || !video.videoWidth || !video.videoHeight) return;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      setCameraError('Camera preview is not ready yet. Please wait a moment and try again.');
+      return;
+    }
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const context = canvas.getContext('2d');
+    if (!context) {
+      setCameraError('Photo could not be captured. Please try again.');
+      return;
+    }
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     canvas.toBlob(blob => {
       if (!blob) {
@@ -355,15 +402,21 @@ function App() {
       }
       const photo = new File([blob], `complaint-${Date.now()}.jpg`, { type: 'image/jpeg' });
       setFormData(previous => ({ ...previous, photo }));
-      setCameraStream(null);
-      setCameraError('');
+      closeReportCamera();
     }, 'image/jpeg', 0.9);
   };
 
   const closeReportCamera = () => {
+    reportCameraSessionRef.current += 1;
+    cameraStream?.getTracks().forEach(track => track.stop());
     setCameraStream(null);
     setCameraError('');
   };
+
+  useEffect(() => () => {
+    reportCameraSessionRef.current += 1;
+    cameraStream?.getTracks().forEach(track => track.stop());
+  }, []);
 
   const startCompletionCamera = async (requestId, mode, facingMode = completionCameraFacingMode) => {
     const cameraSession = completionCameraSessionRef.current + 1;
@@ -1047,6 +1100,17 @@ function App() {
               </div>
               <div>
                 <label style={{ fontWeight: 'bold' }}>Photo (Optional)</label>
+                <input
+                  ref={reportPhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={event => setFormData(previous => ({
+                    ...previous,
+                    photo: event.target.files?.[0] || null
+                  }))}
+                  style={{ display: 'none' }}
+                />
                 <button
                   type="button"
                   onClick={startReportCamera}
@@ -1054,8 +1118,16 @@ function App() {
                 >
                   Take Photo with Camera
                 </button>
+                <button
+                  type="button"
+                  onClick={() => reportPhotoInputRef.current?.click()}
+                  style={{ width: '100%', padding: '9px', marginTop: '6px', background: '#495057', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: 'pointer' }}
+                >
+                  Use Device Camera
+                </button>
                 <p style={{ margin: '4px 0 0', color: '#666', fontSize: '11px' }}>
-                  Use the camera button to attach a photo.
+                  Use the live camera or open your device camera.
+                  {formData.photo ? ` Selected: ${formData.photo.name}` : ''}
                 </p>
                 {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '11px' }}>{cameraError}</p>}
               </div>
