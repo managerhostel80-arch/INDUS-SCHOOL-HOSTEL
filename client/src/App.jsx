@@ -376,7 +376,7 @@ function App() {
       return;
     }
     if (mode === 'video' && typeof window.MediaRecorder !== 'function') {
-      setCompletionCameraError('Video recording is not supported by this browser. Use the upload option instead.');
+      setCompletionCameraError('Video recording is not supported by this browser. Try a different browser.');
       return;
     }
 
@@ -498,7 +498,7 @@ function App() {
     recorder.onerror = event => {
       console.error('Completion video recording failed:', event.error);
       session.cancelled = true;
-      setCompletionCameraError('Video recording failed. Please try again or upload a video.');
+      setCompletionCameraError('Video recording failed. Please try again.');
       if (recorder.state === 'recording') recorder.stop();
     };
     recorder.onstop = () => {
@@ -519,7 +519,7 @@ function App() {
 
       const type = blob.type.toLowerCase().split(';')[0];
       if (type !== 'video/mp4' && type !== 'video/webm') {
-        setCompletionCameraError('This browser produced an unsupported video format. Use the upload option instead.');
+        setCompletionCameraError('This browser produced an unsupported video format. Try a different browser.');
         return;
       }
       const extension = type === 'video/mp4' ? 'mp4' : 'webm';
@@ -563,18 +563,10 @@ function App() {
 
     if (isCompletion) {
       const itemComp = completionData[id] || {};
-      if (!itemComp.completionPhoto) {
-        window.alert('Please upload a photo of the completed work.');
-        return;
-      }
-      if (!itemComp.completionVideo) {
-        window.alert('Please upload a video of the completed work.');
-        return;
-      }
       data.append('status', status);
       if (itemComp.remarks) data.append('remarks', itemComp.remarks);
-      data.append('completionPhoto', itemComp.completionPhoto);
-      data.append('completionVideo', itemComp.completionVideo);
+      if (itemComp.completionPhoto) data.append('completionPhoto', itemComp.completionPhoto);
+      if (itemComp.completionVideo) data.append('completionVideo', itemComp.completionVideo);
     }
 
     setUpdatingRequests(previous => ({ ...previous, [id]: true }));
@@ -827,14 +819,14 @@ function App() {
 
   if (!isLoggedIn) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: 'linear-gradient(rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.35)), url("/school-background.png") center / cover no-repeat', fontFamily: 'Arial, sans-serif' }}>
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: '#f4f6f9', fontFamily: 'Arial, sans-serif' }}>
         <section style={{ width: '100%', maxWidth: '460px', padding: '28px', boxSizing: 'border-box', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.95)', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}>
           <header style={{ marginBottom: '24px', textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
               <img src="/school-logo-left.png" alt="Logo Left" style={{ width: '45px', height: '45px', objectFit: 'contain', flexShrink: 0 }} />
               <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
                 <h1 style={{ margin: '0 0 4px 0', color: '#1e40af', fontSize: '14px', fontWeight: 'bold', whiteSpace: 'normal', lineHeight: 1.2 }}>Montessori Indus<br />Residential School</h1>
-                <p style={{ margin: 0, color: '#333', fontSize: '7px', fontWeight: 'bold' }}>INDUS 360 – Maintenance System</p>
+                <p style={{ margin: 0, color: '#333', fontSize: '7px', fontWeight: 'bold' }}>Indus 360 – Maintenance System</p>
               </div>
               <img src="/school-logo-right.jpg" alt="Logo Right" style={{ width: '45px', height: '45px', objectFit: 'contain', flexShrink: 0 }} />
             </div>
@@ -863,7 +855,7 @@ function App() {
           </div>
           <div className="app-header-copy">
             <h2>Montessori Indus<br />Residential School</h2>
-            <p>INDUS 360 – Maintenance Management System</p>
+            <p>Indus 360 – Maintenance Management System</p>
           </div>
           <div className="app-header-side app-header-side-right">
             <img className="app-header-logo" src="/school-logo-right.jpg" alt="Montessori Golden Jubilee logo" />
@@ -930,7 +922,6 @@ function App() {
                   </div>
                 </div>
                 <div className="dashboard-card-arrow">›</div>
-                {workInProgressJobs.length > 0 && <span className="dashboard-badge">{workInProgressJobs.length}</span>}
               </button>
 
               {/* Completed */}
@@ -1233,16 +1224,9 @@ function App() {
                   )}
                   {req.status === 'In Progress' && (
                     <div style={{ marginTop: '8px', borderTop: '1px solid #eee', paddingTop: '8px' }}>
-                      <label htmlFor={`completion-photo-${req._id}`} style={{ display: 'block', fontWeight: 'bold', marginTop: '4px' }}>
-                        Upload completed work photo (Required):
-                      </label>
-                      <input
-                        id={`completion-photo-${req._id}`}
-                        type="file"
-                        accept="image/*"
-                        onChange={e => setCompletionData({...completionData, [req._id]: { ...(completionData[req._id] || {}), completionPhoto: e.target.files[0] }})}
-                        style={{...inputStyle, margin: '4px 0'}}
-                      />
+                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '11px' }}>
+                        Completion photo and video are optional.
+                      </p>
                       <button
                         type="button"
                         onClick={() => startCompletionCamera(req._id, 'photo')}
@@ -1256,32 +1240,6 @@ function App() {
                           ✓ Completed photo attached: {completionData[req._id].completionPhoto.name}
                         </p>
                       )}
-                      <label htmlFor={`completion-video-${req._id}`} style={{ display: 'block', fontWeight: 'bold', marginTop: '4px' }}>
-                        Upload completion video (Required):
-                      </label>
-                      <input
-                        id={`completion-video-${req._id}`}
-                        type="file"
-                        accept="video/mp4,video/webm,video/quicktime"
-                        onChange={e => {
-                          const video = e.target.files?.[0];
-                          if (video && video.size > MAX_MEDIA_SIZE) {
-                            e.target.value = '';
-                            setCompletionData(previous => ({
-                              ...previous,
-                              [req._id]: { ...(previous[req._id] || {}), completionVideo: null }
-                            }));
-                            window.alert('Completion video must be 20 MB or smaller.');
-                            return;
-                          }
-
-                          setCompletionData(previous => ({
-                            ...previous,
-                            [req._id]: { ...(previous[req._id] || {}), completionVideo: video || null }
-                          }));
-                        }}
-                        style={{...inputStyle, margin: '4px 0'}}
-                      />
                       <button
                         type="button"
                         onClick={() => startCompletionCamera(req._id, 'video')}
@@ -1290,7 +1248,7 @@ function App() {
                       >
                         Record Completion Video with Camera
                       </button>
-                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '11px' }}>Maximum video size: 20 MB.</p>
+                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '11px' }}>Maximum recorded video size: 20 MB.</p>
                       {hasCompletionVideo && (
                         <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
                           Completion video attached: {completionData[req._id].completionVideo.name}
@@ -1311,24 +1269,22 @@ function App() {
                       <input type="text" placeholder="Remarks" onChange={e => setCompletionData({...completionData, [req._id]: { ...(completionData[req._id] || {}), remarks: e.target.value }})} style={{...inputStyle, marginBottom: '6px'}} />
                       <button
                         onClick={() => updateStatus(req._id, 'Completed', true)}
-                        disabled={!hasCompletedPhoto || !hasCompletionVideo || Boolean(updatingRequests[req._id])}
+                        disabled={Boolean(updatingRequests[req._id])}
                         style={{
                           width: '100%',
                           padding: '8px',
-                          background: hasCompletedPhoto && hasCompletionVideo && !updatingRequests[req._id] ? '#198754' : '#6c757d',
+                          background: updatingRequests[req._id] ? '#6c757d' : '#198754',
                           color: 'white',
                           border: 'none',
                           borderRadius: '4px',
                           fontWeight: 'bold',
-                          cursor: hasCompletedPhoto && hasCompletionVideo && !updatingRequests[req._id] ? 'pointer' : 'not-allowed',
-                          opacity: hasCompletedPhoto && hasCompletionVideo && !updatingRequests[req._id] ? 1 : 0.65
+                          cursor: updatingRequests[req._id] ? 'not-allowed' : 'pointer',
+                          opacity: updatingRequests[req._id] ? 0.65 : 1
                         }}
                       >
                         {updatingRequests[req._id]
-                          ? 'Saving photo, video, and completion...'
-                          : hasCompletedPhoto && hasCompletionVideo
-                            ? 'Save'
-                            : 'Upload Photo and Video to Enable'}
+                          ? 'Saving completion...'
+                          : 'Save'}
                       </button>
                     </div>
                   )}
