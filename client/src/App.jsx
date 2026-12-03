@@ -819,7 +819,7 @@ function App() {
 
   if (!isLoggedIn) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: '#f4f6f9', fontFamily: 'Arial, sans-serif' }}>
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: '#FEF2BA', fontFamily: 'Arial, sans-serif' }}>
         <section style={{ width: '100%', maxWidth: '460px', padding: '28px', boxSizing: 'border-box', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.95)', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}>
           <header style={{ marginBottom: '24px', textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
@@ -1231,7 +1231,7 @@ function App() {
                         type="button"
                         onClick={() => startCompletionCamera(req._id, 'photo')}
                         disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== req._id)}
-                        style={{ width: '100%', padding: '7px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
+                        style={{ width: '100%', padding: '7px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
                       >
                         Take Completed Work Photo with Camera
                       </button>
@@ -1244,7 +1244,7 @@ function App() {
                         type="button"
                         onClick={() => startCompletionCamera(req._id, 'video')}
                         disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== req._id)}
-                        style={{ width: '100%', marginTop: '16px', padding: '7px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
+                        style={{ width: '100%', marginTop: '16px', padding: '7px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== req._id ? 'not-allowed' : 'pointer' }}
                       >
                         Record Completion Video with Camera
                       </button>
