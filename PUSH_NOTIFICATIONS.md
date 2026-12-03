@@ -48,6 +48,10 @@ local storage when ImageKit is not configured.
 
 Open the HTTPS app on each phone, install/add it to the home screen if desired, then tap **Enable phone alerts** and allow notifications. iPhone/iPad Web Push requires iOS/iPadOS 16.4 or later and the site added to the Home Screen.
 
+The dashboard shows how many push notifications this device has received. The app icon badge uses the same per-device count, stored in that device's browser storage; it remains until the browser/site data is cleared. Icon badges are supported only by some mobile browsers and launchers, and usually require installing the site to the home screen. The dashboard count remains available if icon badges are unsupported.
+
+Push delivery cannot be guaranteed 100% because the device may be offline, notifications may be blocked by system settings, or a push provider may reject delivery. The server retries temporary provider errors and logs how many subscribed devices accepted each send; provider acceptance does not guarantee that the phone displayed the notification.
+
 ## Send SMS alerts to selected numbers
 
 SMS alerts use Twilio and are sent for each new maintenance complaint. Configure these values in the server's environment (for local development, use `server/.env`):

@@ -112,6 +112,7 @@ function App() {
   const [dbStats, setDbStats] = useState({ requests: 0 });
   const [pushStatus, setPushStatus] = useState('');
   const [isEnablingPush, setIsEnablingPush] = useState(false);
+  const [receivedNotificationCount, setReceivedNotificationCount] = useState(0);
   const [currentTime, setCurrentTime] = useState('');
   const [cameraStream, setCameraStream] = useState(null);
   const [cameraError, setCameraError] = useState('');
@@ -160,6 +161,41 @@ function App() {
     updateISTClock();
     const interval = setInterval(updateISTClock, 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    let active = true;
+    const handleServiceWorkerMessage = (event) => {
+      if (
+        event.data?.type === 'PUSH_NOTIFICATION_COUNT' &&
+        Number.isSafeInteger(event.data.count) &&
+        event.data.count >= 0
+      ) {
+        setReceivedNotificationCount(event.data.count);
+        const badgeUpdate = event.data.count > 0
+          ? navigator.setAppBadge?.(event.data.count)
+          : navigator.clearAppBadge?.();
+        badgeUpdate?.catch(error => {
+          console.warn('Unable to update the app notification badge:', error);
+        });
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    navigator.serviceWorker.register('/service-worker.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(registration => {
+        if (active) registration.active?.postMessage({ type: 'GET_PUSH_NOTIFICATION_COUNT' });
+      })
+      .catch(error => {
+        console.error('Unable to initialize push notifications:', error);
+      });
+
+    return () => {
+      active = false;
+      navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+    };
   }, []);
 
   useEffect(() => {
@@ -268,7 +304,10 @@ function App() {
         return;
       }
       const keyResponse = await fetch(`${API_BASE_URL}/api/push/public-key`);
-      const keyResult = await keyResponse.json();
+      const keyResult = await readApiJson(keyResponse, 'Could not load notification setup');
+      if (!keyResponse.ok || !keyResult?.success || !keyResult.publicKey) {
+        throw new Error(keyResult?.error || 'The server did not provide a push notification key.');
+      }
       await navigator.serviceWorker.register('/service-worker.js');
       const registration = await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
@@ -280,11 +319,16 @@ function App() {
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
       }
-      await fetch(`${API_BASE_URL}/api/push/subscribe`, {
+      const subscriptionResponse = await fetch(`${API_BASE_URL}/api/push/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(subscription.toJSON())
       });
+      const subscriptionResult = await readApiJson(subscriptionResponse, 'Could not save this device for notifications');
+      if (!subscriptionResponse.ok || !subscriptionResult?.success) {
+        throw new Error(subscriptionResult?.error || 'The server could not save this device for notifications.');
+      }
+      registration.active?.postMessage({ type: 'GET_PUSH_NOTIFICATION_COUNT' });
       setPushStatus('Notifications enabled!');
       alert('Notifications enabled successfully!');
     } catch (err) {
@@ -948,6 +992,21 @@ function App() {
                 </div>
               )}
             </div>
+
+            <section aria-label="Phone notifications" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', margin: '10px 0', padding: '10px', background: 'white', border: '1px solid #dbe3ee', borderRadius: '8px' }}>
+              <div aria-live="polite">
+                <strong style={{ display: 'block', fontSize: '12px', color: '#1e293b' }}>Notifications received: {receivedNotificationCount}</strong>
+                {pushStatus && <span role="status" style={{ display: 'block', marginTop: '3px', color: '#475569', fontSize: '11px' }}>{pushStatus}</span>}
+              </div>
+              <button
+                type="button"
+                onClick={handleEnableNotifications}
+                disabled={isEnablingPush}
+                style={{ flexShrink: 0, padding: '8px 10px', background: isEnablingPush ? '#6c757d' : '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '11px', cursor: isEnablingPush ? 'wait' : 'pointer' }}
+              >
+                {isEnablingPush ? 'Enabling...' : 'Enable phone alerts'}
+              </button>
+            </section>
 
             {/* 2-Column Grid Cards */}
             <div className="dashboard-grid">
