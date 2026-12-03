@@ -112,7 +112,6 @@ function App() {
   const [dbStats, setDbStats] = useState({ requests: 0 });
   const [pushStatus, setPushStatus] = useState('');
   const [isEnablingPush, setIsEnablingPush] = useState(false);
-  const [receivedNotificationCount, setReceivedNotificationCount] = useState(0);
   const [currentTime, setCurrentTime] = useState('');
   const [cameraStream, setCameraStream] = useState(null);
   const [cameraError, setCameraError] = useState('');
@@ -172,7 +171,6 @@ function App() {
         Number.isSafeInteger(event.data.count) &&
         event.data.count >= 0
       ) {
-        setReceivedNotificationCount(event.data.count);
         const badgeUpdate = event.data.count > 0
           ? navigator.setAppBadge?.(event.data.count)
           : navigator.clearAppBadge?.();
@@ -994,8 +992,7 @@ function App() {
             </div>
 
             <section aria-label="Phone notifications" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', margin: '10px 0', padding: '10px', background: 'white', border: '1px solid #dbe3ee', borderRadius: '8px' }}>
-              <div aria-live="polite">
-                <strong style={{ display: 'block', fontSize: '12px', color: '#1e293b' }}>Notifications received: {receivedNotificationCount}</strong>
+              <div>
                 {pushStatus && <span role="status" style={{ display: 'block', marginTop: '3px', color: '#475569', fontSize: '11px' }}>{pushStatus}</span>}
               </div>
               <button
