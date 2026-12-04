@@ -972,7 +972,7 @@ function App() {
                   type="button"
                   onClick={handleEnableNotifications}
                   disabled={isEnablingPush}
-                  style={{ position: 'absolute', top: '50%', left: 0, transform: 'translateY(-50%)', background: '#eac5aa', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0, whiteSpace: 'nowrap' }}
+                  style={{ position: 'absolute', top: '50%', left: 0, transform: 'translateY(-50%)', background: '#e2e8f0', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0, whiteSpace: 'nowrap' }}
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
@@ -985,7 +985,7 @@ function App() {
                 </span>
               </div>
               {currentTime && (
-                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#eac5aa', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   <span>🕒</span> IST: {currentTime}
                 </div>
               )}
