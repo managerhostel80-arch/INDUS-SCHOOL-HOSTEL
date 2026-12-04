@@ -926,7 +926,7 @@ function App() {
 
   if (!isLoggedIn) {
     return (
-      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: '#FEF2BA', fontFamily: 'Arial, sans-serif' }}>
+      <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', boxSizing: 'border-box', background: '#dfff00', fontFamily: 'Arial, sans-serif' }}>
         <section style={{ width: '100%', maxWidth: '460px', padding: '28px', boxSizing: 'border-box', borderRadius: '10px', background: 'rgba(255, 255, 255, 0.95)', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}>
           <header style={{ marginBottom: '24px', textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
