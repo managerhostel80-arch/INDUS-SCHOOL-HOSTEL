@@ -115,7 +115,6 @@ function App() {
   const [currentTime, setCurrentTime] = useState('');
   const [cameraStream, setCameraStream] = useState(null);
   const [cameraError, setCameraError] = useState('');
-  const [cameraFacingMode, setCameraFacingMode] = useState('environment');
   const [completionCameraStream, setCompletionCameraStream] = useState(null);
   const [completionCameraRequestId, setCompletionCameraRequestId] = useState(null);
   const [completionCameraMode, setCompletionCameraMode] = useState(null);
@@ -364,7 +363,7 @@ function App() {
     }
   };
 
-  const startReportCamera = async (facingMode = cameraFacingMode) => {
+  const startReportCamera = async () => {
     setCameraError('');
     if (!window.isSecureContext) {
       setCameraError('Camera access requires HTTPS or localhost.');
@@ -379,21 +378,14 @@ function App() {
     cameraStream?.getTracks().forEach(track => track.stop());
 
     try {
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { exact: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }
-        });
-      } catch (error) {
-        if (error?.name !== 'OverconstrainedError' && error?.name !== 'ConstraintNotSatisfiedError') throw error;
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facingMode } } });
-      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
       if (reportCameraSessionRef.current !== cameraSession) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
-      setCameraFacingMode(facingMode);
       setCameraStream(stream);
     } catch (error) {
       if (reportCameraSessionRef.current !== cameraSession) return;
@@ -404,20 +396,14 @@ function App() {
         setCameraError('No camera was found on this device.');
       } else if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') {
         setCameraError('The camera is busy in another app. Close it and try again.');
+      } else if (error?.name === 'OverconstrainedError' || error?.name === 'ConstraintNotSatisfiedError') {
+        setCameraError('The rear camera is unavailable on this device.');
       } else if (error?.name === 'NotSupportedError') {
         setCameraError('Camera access is not supported by this browser.');
       } else {
         setCameraError('Could not open the camera. Check permissions and try again.');
       }
     }
-  };
-
-  const switchReportCamera = async (facingMode) => {
-    if (facingMode === cameraFacingMode) return;
-    cameraStream?.getTracks().forEach(track => track.stop());
-    setCameraStream(null);
-    setCameraFacingMode(facingMode);
-    await startReportCamera(facingMode);
   };
 
   const captureReportPhoto = () => {
@@ -986,7 +972,7 @@ function App() {
                   type="button"
                   onClick={handleEnableNotifications}
                   disabled={isEnablingPush}
-                  style={{ position: 'absolute', top: '50%', left: 0, transform: 'translateY(-50%)', background: '#e2e8f0', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0, whiteSpace: 'nowrap' }}
+                  style={{ position: 'absolute', top: '50%', left: 0, transform: 'translateY(-50%)', background: '#eac5aa', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0, whiteSpace: 'nowrap' }}
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
@@ -999,7 +985,7 @@ function App() {
                 </span>
               </div>
               {currentTime && (
-                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#eac5aa', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   <span>🕒</span> IST: {currentTime}
                 </div>
               )}
@@ -1198,16 +1184,6 @@ function App() {
                   style={{ width: '100%', maxWidth: '640px', maxHeight: '70vh', objectFit: 'contain', background: '#111', borderRadius: '8px' }}
                 />
                 {cameraError && <p role="alert" style={{ color: 'white', textAlign: 'center' }}>{cameraError}</p>}
-                <div role="group" aria-label="Choose camera" style={{ display: 'flex', gap: '8px', marginTop: '12px', width: '100%', maxWidth: '640px' }}>
-                  <button
-                    type="button"
-                    aria-pressed={cameraFacingMode === 'environment'}
-                    onClick={() => switchReportCamera('environment')}
-                    style={{ flex: 1, padding: '9px', background: cameraFacingMode === 'environment' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
-                  >
-                    Back Camera
-                  </button>
-                </div>
                 <div style={{ display: 'flex', gap: '10px', marginTop: '14px', width: '100%', maxWidth: '640px' }}>
                   <button
                     type="button"
