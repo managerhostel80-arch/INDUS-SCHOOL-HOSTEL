@@ -966,17 +966,6 @@ function App() {
           </div>
           <div className="app-header-side app-header-side-right">
             <img className="app-header-logo" src="/school-logo-right.jpg" alt="Montessori Golden Jubilee logo" />
-            {userRole === 'admin' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('db-management')}
-                aria-label="Admin Settings"
-                title="Admin Settings"
-                style={{ padding: '6px 8px', border: 'none', borderRadius: '6px', background: '#fff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}
-              >
-                ⚙️ Settings
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -1063,6 +1052,25 @@ function App() {
                   <div className="dashboard-card-copy">
                     <h4 className="dashboard-card-title">Completed</h4>
                     <p className="dashboard-card-subtitle">Finished Work</p>
+                  </div>
+                </div>
+                <div className="dashboard-card-arrow">›</div>
+              </button>
+
+              {/* Admin Settings (Full Width Span) */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('db-management')}
+                className="dashboard-card dashboard-card-full dashboard-card-slate"
+                disabled={userRole !== 'admin'}
+                aria-label={userRole === 'admin' ? 'Admin Settings' : 'Admin Settings (unavailable to staff)'}
+                style={userRole !== 'admin' ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+              >
+                <div className="dashboard-card-content">
+                  <div className="dashboard-card-icon">⚙️</div>
+                  <div className="dashboard-card-copy">
+                    <h4 className="dashboard-card-title" style={{ margin: 0 }}>Admin Settings</h4>
+                    <p className="dashboard-card-subtitle">Manage Staff, Categories & More</p>
                   </div>
                 </div>
                 <div className="dashboard-card-arrow">›</div>
