@@ -981,22 +981,22 @@ function App() {
 
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}>
+              <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                {currentTime && (
+                  <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>🕒</span> IST: {currentTime}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleEnableNotifications}
                   disabled={isEnablingPush}
-                  style={{ background: '#dfff00', color: '#1f2937', border: 'none', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0 }}
+                  style={{ background: '#e2e8f0', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0 }}
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
                 {pushStatus && <span role="status" style={{ color: '#fff', fontSize: '11px' }}>{pushStatus}</span>}
               </div>
-              {currentTime && (
-                <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>🕒</span> IST: {currentTime}
-                </div>
-              )}
             </div>
 
             {/* 2-Column Grid Cards */}
