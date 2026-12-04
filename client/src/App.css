@@ -178,9 +178,9 @@ body {
 }
 
 .dashboard-card-slate {
-  --card-accent: #3730a3;
-  --card-border: #3730a3;
-  background: linear-gradient(120deg, #4f46e5, #3730a3);
+  --card-accent: #0d6efd;
+  --card-border: #0d6efd;
+  background: #0d6efd;
 }
 
 .dashboard-card-full {
