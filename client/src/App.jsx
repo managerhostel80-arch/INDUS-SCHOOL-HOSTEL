@@ -992,19 +992,19 @@ function App() {
 
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
-              <div style={{ width: 'min(260px, 45vw)', height: '46px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+              <div style={{ position: 'relative', width: 'min(260px, 45vw)', height: '54px', flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={handleEnableNotifications}
                   disabled={isEnablingPush}
-                  style={{ background: '#e2e8f0', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0 }}
+                  style={{ position: 'absolute', top: '50%', left: 0, transform: 'translateY(-50%)', background: '#e2e8f0', color: '#475569', border: 'none', padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', cursor: isEnablingPush ? 'wait' : 'pointer', marginBottom: 0, whiteSpace: 'nowrap' }}
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
                 <span
                   role="status"
                   title={pushStatus || undefined}
-                  style={{ width: '100%', minHeight: '12px', color: '#fff', fontSize: '10px', lineHeight: '12px', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', visibility: pushStatus ? 'visible' : 'hidden' }}
+                  style={{ position: 'absolute', top: 'calc(50% + 12px)', left: 0, width: '100%', height: '24px', color: '#fff', fontSize: '10px', lineHeight: '12px', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', visibility: pushStatus ? 'visible' : 'hidden' }}
                 >
                   {pushStatus || ' '}
                 </span>
