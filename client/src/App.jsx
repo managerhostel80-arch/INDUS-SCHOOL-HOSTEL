@@ -999,7 +999,7 @@ function App() {
                 </span>
               </div>
               {currentTime && (
-                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#eac5aa', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   <span>🕒</span> IST: {currentTime}
                 </div>
               )}
