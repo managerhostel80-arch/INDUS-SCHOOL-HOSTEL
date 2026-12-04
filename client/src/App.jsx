@@ -966,6 +966,17 @@ function App() {
           </div>
           <div className="app-header-side app-header-side-right">
             <img className="app-header-logo" src="/school-logo-right.jpg" alt="Montessori Golden Jubilee logo" />
+            {userRole === 'admin' && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('db-management')}
+                aria-label="Admin Settings"
+                title="Admin Settings"
+                style={{ padding: '6px 8px', border: 'none', borderRadius: '6px', background: '#fff', color: '#475569', fontSize: '11px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap' }}
+              >
+                ⚙️ Settings
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -981,12 +992,7 @@ function App() {
 
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
-              <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                {currentTime && (
-                  <div style={{ fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>🕒</span> IST: {currentTime}
-                  </div>
-                )}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: '4px' }}>
                 <button
                   type="button"
                   onClick={handleEnableNotifications}
@@ -997,6 +1003,11 @@ function App() {
                 </button>
                 {pushStatus && <span role="status" style={{ color: '#fff', fontSize: '11px' }}>{pushStatus}</span>}
               </div>
+              {currentTime && (
+                <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span>🕒</span> IST: {currentTime}
+                </div>
+              )}
             </div>
 
             {/* 2-Column Grid Cards */}
@@ -1046,25 +1057,6 @@ function App() {
                   <div className="dashboard-card-copy">
                     <h4 className="dashboard-card-title">Completed</h4>
                     <p className="dashboard-card-subtitle">Finished Work</p>
-                  </div>
-                </div>
-                <div className="dashboard-card-arrow">›</div>
-              </button>
-
-              {/* Admin Settings (Full Width Span) */}
-              <button
-                type="button"
-                onClick={() => setActiveTab('db-management')}
-                className="dashboard-card dashboard-card-full dashboard-card-slate"
-                disabled={userRole !== 'admin'}
-                aria-label={userRole === 'admin' ? 'Admin Settings' : 'Admin Settings (unavailable to staff)'}
-                style={userRole !== 'admin' ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-              >
-                <div className="dashboard-card-content">
-                  <div className="dashboard-card-icon">⚙️</div>
-                  <div className="dashboard-card-copy">
-                    <h4 className="dashboard-card-title" style={{ margin: 0 }}>Admin Settings</h4>
-                    <p className="dashboard-card-subtitle">Manage Staff, Categories & More</p>
                   </div>
                 </div>
                 <div className="dashboard-card-arrow">›</div>
