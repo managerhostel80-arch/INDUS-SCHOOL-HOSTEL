@@ -992,7 +992,7 @@ function App() {
 
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: '4px' }}>
+              <div style={{ width: 'min(260px, 45vw)', height: '46px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between' }}>
                 <button
                   type="button"
                   onClick={handleEnableNotifications}
@@ -1001,7 +1001,13 @@ function App() {
                 >
                   {isEnablingPush ? 'Enabling...' : 'Enable phone notifications'}
                 </button>
-                {pushStatus && <span role="status" style={{ color: '#fff', fontSize: '11px' }}>{pushStatus}</span>}
+                <span
+                  role="status"
+                  title={pushStatus || undefined}
+                  style={{ width: '100%', minHeight: '12px', color: '#fff', fontSize: '10px', lineHeight: '12px', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', visibility: pushStatus ? 'visible' : 'hidden' }}
+                >
+                  {pushStatus || ' '}
+                </span>
               </div>
               {currentTime && (
                 <div style={{ marginLeft: 'auto', fontSize: '11px', color: '#475569', background: '#e2e8f0', padding: '3px 8px', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
