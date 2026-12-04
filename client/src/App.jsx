@@ -446,12 +446,17 @@ function App() {
 
   const startCompletionCamera = async (requestId, mode, facingMode = completionCameraFacingMode) => {
     const cameraSession = completionCameraSessionRef.current + 1;
+    const requestedFacingMode = mode === 'photo' ? 'environment' : facingMode;
     completionCameraSessionRef.current = cameraSession;
     setCompletionCameraRequestId(requestId);
     setCompletionCameraMode(mode);
-    setCompletionCameraFacingMode(facingMode);
+    setCompletionCameraFacingMode(requestedFacingMode);
     setCompletionCameraError('');
 
+    if (mode === 'photo' && !window.isSecureContext) {
+      setCompletionCameraError('Camera access requires HTTPS or localhost.');
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       setCompletionCameraError('Camera capture is not supported by this browser.');
       return;
@@ -466,13 +471,16 @@ function App() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: mode === 'video',
-          video: { facingMode: { exact: facingMode } }
+          video: { facingMode: { exact: requestedFacingMode } }
         });
       } catch (error) {
-        if (error?.name !== 'OverconstrainedError' && error?.name !== 'ConstraintNotSatisfiedError') throw error;
+        if (
+          mode !== 'video' ||
+          (error?.name !== 'OverconstrainedError' && error?.name !== 'ConstraintNotSatisfiedError')
+        ) throw error;
         stream = await navigator.mediaDevices.getUserMedia({
           audio: mode === 'video',
-          video: { facingMode: { ideal: facingMode } }
+          video: { facingMode: { ideal: requestedFacingMode } }
         });
       }
       if (completionCameraSessionRef.current !== cameraSession) {
@@ -483,13 +491,29 @@ function App() {
     } catch (error) {
       if (completionCameraSessionRef.current !== cameraSession) return;
       console.error('Unable to open completion camera:', error);
-      setCompletionCameraError('Could not open the camera. Check browser permissions and try again.');
+      if (error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError') {
+        setCompletionCameraError('Camera permission denied. Allow camera access in browser settings and try again.');
+      } else if (error?.name === 'NotFoundError' || error?.name === 'DevicesNotFoundError') {
+        setCompletionCameraError('No camera was found on this device.');
+      } else if (error?.name === 'NotReadableError' || error?.name === 'TrackStartError') {
+        setCompletionCameraError('The camera is busy in another app. Close it and try again.');
+      } else if (
+        mode === 'photo' &&
+        (error?.name === 'OverconstrainedError' || error?.name === 'ConstraintNotSatisfiedError')
+      ) {
+        setCompletionCameraError('The rear camera is unavailable on this device.');
+      } else if (error?.name === 'NotSupportedError') {
+        setCompletionCameraError('Camera access is not supported by this browser.');
+      } else {
+        setCompletionCameraError('Could not open the camera. Check permissions and try again.');
+      }
     }
   };
 
   const switchCompletionCamera = async (facingMode) => {
     if (
       isRecordingCompletionVideo ||
+      completionCameraMode !== 'video' ||
       facingMode === completionCameraFacingMode ||
       !completionCameraRequestId ||
       !completionCameraMode
@@ -1399,26 +1423,28 @@ function App() {
                         style={{ width: '100%', maxWidth: '640px', maxHeight: '65vh', objectFit: 'contain', background: '#111', borderRadius: '8px' }}
                       />
                       {completionCameraError && <p role="alert" style={{ color: 'white', textAlign: 'center' }}>{completionCameraError}</p>}
-                      <div role="group" aria-label="Choose camera" style={{ display: 'flex', gap: '8px', marginTop: '12px', width: '100%', maxWidth: '640px' }}>
-                        <button
-                          type="button"
-                          aria-pressed={completionCameraFacingMode === 'environment'}
-                          disabled={isRecordingCompletionVideo}
-                          onClick={() => switchCompletionCamera('environment')}
-                          style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'environment' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
-                        >
-                          Back Camera
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={completionCameraFacingMode === 'user'}
-                          disabled={isRecordingCompletionVideo}
-                          onClick={() => switchCompletionCamera('user')}
-                          style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'user' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
-                        >
-                          Front Camera
-                        </button>
-                      </div>
+                      {completionCameraMode === 'video' && (
+                        <div role="group" aria-label="Choose camera" style={{ display: 'flex', gap: '8px', marginTop: '12px', width: '100%', maxWidth: '640px' }}>
+                          <button
+                            type="button"
+                            aria-pressed={completionCameraFacingMode === 'environment'}
+                            disabled={isRecordingCompletionVideo}
+                            onClick={() => switchCompletionCamera('environment')}
+                            style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'environment' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
+                          >
+                            Back Camera
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={completionCameraFacingMode === 'user'}
+                            disabled={isRecordingCompletionVideo}
+                            onClick={() => switchCompletionCamera('user')}
+                            style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'user' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
+                          >
+                            Front Camera
+                          </button>
+                        </div>
+                      )}
                       <div style={{ display: 'flex', gap: '10px', marginTop: '14px', width: '100%', maxWidth: '640px' }}>
                         {completionCameraMode === 'photo' ? (
                           <button
