@@ -1019,7 +1019,7 @@ function App() {
             <div className="dashboard-grid">
               
               {/* Report a Problem */}
-              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-peach">
+              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-cinematic dashboard-card-cinematic-teal">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">➕</div>
                   <div className="dashboard-card-copy">
@@ -1031,7 +1031,7 @@ function App() {
               </button>
 
               {/* New Complaints */}
-              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-peach">
+              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-cinematic dashboard-card-cinematic-indigo">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">📥</div>
                   <div className="dashboard-card-copy">
@@ -1044,7 +1044,7 @@ function App() {
               </button>
 
               {/* Work in Progress */}
-              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-peach">
+              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-cinematic dashboard-card-cinematic-copper">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">🔧</div>
                   <div className="dashboard-card-copy">
@@ -1056,7 +1056,7 @@ function App() {
               </button>
 
               {/* Completed */}
-              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-peach">
+              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-cinematic dashboard-card-cinematic-green">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">✅</div>
                   <div className="dashboard-card-copy">
