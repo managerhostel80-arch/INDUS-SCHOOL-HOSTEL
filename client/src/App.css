@@ -187,12 +187,12 @@ body {
   background: #ecfeff;
 }
 
-.dashboard-card-teal {
-  --card-accent: #083344;
-  --card-border: #1d9fb1;
-  --card-title: #083344;
-  --card-subtitle: #083344;
-  background: #2ab8cc;
+.dashboard-card-peach {
+  --card-accent: #5b3324;
+  --card-border: #d5aa8b;
+  --card-title: #5b3324;
+  --card-subtitle: #5b3324;
+  background: #eac5aa;
 }
 
 .dashboard-card-slate {
