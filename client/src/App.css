@@ -113,11 +113,11 @@ body {
   margin-bottom: 8px;
   padding: 4px 8px;
   border-radius: 7px;
-  background: #ff3b30;
+  background: #8b0000;
   color: #fff;
   font-size: 13px;
   font-weight: 700;
-  box-shadow: 0 2px 6px rgba(196, 39, 31, 0.25);
+  box-shadow: 0 2px 6px rgba(69, 0, 0, 0.3);
 }
 
 .dashboard-card {
