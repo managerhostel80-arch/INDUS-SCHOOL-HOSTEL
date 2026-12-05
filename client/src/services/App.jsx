@@ -655,7 +655,7 @@ function App() {
               </button>
 
               {/* Report a Problem */}
-              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-light-green">
+              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-solid dashboard-card-solid-green">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">➕</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -667,7 +667,7 @@ function App() {
               </button>
 
               {/* New Complaints */}
-              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-light-purple">
+              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-solid dashboard-card-solid-purple">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">📥</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -680,7 +680,7 @@ function App() {
               </button>
 
               {/* Work in Progress */}
-              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-light-purple">
+              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-solid dashboard-card-solid-purple">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">🔧</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -692,7 +692,7 @@ function App() {
               </button>
 
               {/* Completed */}
-              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-light-green">
+              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-solid dashboard-card-solid-green">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">✅</div>
                   <div className="dashboard-card-arrow">›</div>

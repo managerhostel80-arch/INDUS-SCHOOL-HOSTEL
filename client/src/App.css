@@ -187,28 +187,32 @@ body {
   background: #ecfeff;
 }
 
-.dashboard-card-light-green {
-  --card-accent: #15803d;
-  --card-border: #86efac;
-  --card-title: #14532d;
-  --card-subtitle: #166534;
-  background: #dcfce7;
+.dashboard-card-solid {
+  --card-title: #fff;
+  --card-subtitle: rgba(255, 255, 255, 0.92);
+  --card-border: rgba(255, 255, 255, 0.28);
 }
 
-.dashboard-card-light-purple {
-  --card-accent: #7e22ce;
-  --card-border: #c4b5fd;
-  --card-title: #4c1d95;
-  --card-subtitle: #5b21b6;
-  background: #ede9fe;
+.dashboard-card-solid .dashboard-card-arrow {
+  color: #fff;
+}
+
+.dashboard-card-solid-green {
+  --card-accent: #166534;
+  background: #15803d;
+}
+
+.dashboard-card-solid-purple {
+  --card-accent: #6b21a8;
+  background: #7e22ce;
 }
 
 .dashboard-card-admin {
   --card-accent: #1e3a8a;
-  --card-border: #1e3a8a;
+  --card-border: rgba(255, 255, 255, 0.28);
   --card-title: #fff;
-  --card-subtitle: rgba(255, 255, 255, 0.9);
-  background: #1e3a8a;
+  --card-subtitle: rgba(255, 255, 255, 0.92);
+  background: #1d4ed8;
 }
 
 .dashboard-card-full {
