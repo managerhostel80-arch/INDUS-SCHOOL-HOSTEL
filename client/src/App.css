@@ -218,11 +218,11 @@ body {
 }
 
 .dashboard-card-admin {
-  --card-accent: #1e3a8a;
+  --card-accent: #581c45;
   --card-border: rgba(255, 255, 255, 0.2);
   --card-title: #fff;
   --card-subtitle: rgba(255, 255, 255, 0.9);
-  background: linear-gradient(135deg, #334eac, #1e3a8a);
+  background: linear-gradient(135deg, #7c2d64, #4c1d3d);
 }
 
 .dashboard-card-full {
