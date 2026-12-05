@@ -991,7 +991,7 @@ function App() {
 
             {/* Top Bar Info & Live IST Clock */}
             <div className="dashboard-topbar">
-              <div style={{ position: 'relative', width: 'min(260px, 45vw)', height: '54px', flexShrink: 0 }}>
+              <div style={{ position: 'relative', width: 'min(260px, 45vw)', height: '48px', flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={handleEnableNotifications}
@@ -1003,7 +1003,7 @@ function App() {
                 <span
                   role="status"
                   title={pushStatus || undefined}
-                  style={{ position: 'absolute', top: 'calc(50% + 12px)', left: 0, width: '100%', height: '24px', color: '#fff', fontSize: '10px', lineHeight: '12px', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', visibility: pushStatus ? 'visible' : 'hidden' }}
+                  style={{ position: 'absolute', top: 'calc(50% + 10px)', left: 0, width: '100%', height: '24px', color: '#fff', fontSize: '10px', lineHeight: '12px', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', visibility: pushStatus ? 'visible' : 'hidden' }}
                 >
                   {pushStatus || ' '}
                 </span>
@@ -1019,7 +1019,7 @@ function App() {
             <div className="dashboard-grid">
               
               {/* Report a Problem */}
-              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-green">
+              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-teal">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">➕</div>
                   <div className="dashboard-card-copy">
@@ -1031,7 +1031,7 @@ function App() {
               </button>
 
               {/* New Complaints */}
-              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-purple">
+              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-teal">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">📥</div>
                   <div className="dashboard-card-copy">
@@ -1044,7 +1044,7 @@ function App() {
               </button>
 
               {/* Work in Progress */}
-              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-purple">
+              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-teal">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">🔧</div>
                   <div className="dashboard-card-copy">
@@ -1056,7 +1056,7 @@ function App() {
               </button>
 
               {/* Completed */}
-              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-green">
+              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-teal">
                 <div className="dashboard-card-content">
                   <div className="dashboard-card-icon">✅</div>
                   <div className="dashboard-card-copy">
