@@ -1071,7 +1071,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('db-management')}
-                className="dashboard-card dashboard-card-full dashboard-card-slate"
+                className="dashboard-card dashboard-card-full dashboard-card-admin"
                 disabled={userRole !== 'admin'}
                 aria-label={userRole === 'admin' ? 'Admin Settings' : 'Admin Settings (unavailable to staff)'}
                 style={userRole !== 'admin' ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
