@@ -196,11 +196,11 @@ body {
 }
 
 .dashboard-card-slate {
-  --card-accent: #dc3546;
-  --card-border: #dc3546;
-  --card-title: #fff;
-  --card-subtitle: rgba(255, 255, 255, 0.9);
-  background: #dc3546;
+  --card-accent: #5b3324;
+  --card-border: #d5aa8b;
+  --card-title: #5b3324;
+  --card-subtitle: #5b3324;
+  background: #ebcfa8;
 }
 
 .dashboard-card-full {
@@ -266,7 +266,7 @@ body {
 }
 
 .dashboard-card-slate .dashboard-card-arrow {
-  color: #fff;
+  color: #5b3324;
 }
 
 .dashboard-card:disabled:hover {
