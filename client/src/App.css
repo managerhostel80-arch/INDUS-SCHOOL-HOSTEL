@@ -343,9 +343,9 @@ body {
 }
 
 .dashboard-announcement-logo {
-  width: 58px;
-  height: 48px;
-  flex: 0 0 58px;
+  width: 86px;
+  height: 60px;
+  flex: 0 0 86px;
   object-fit: contain;
   border-radius: 4px;
 }
@@ -511,7 +511,9 @@ body {
   }
 
   .dashboard-announcement-logo {
-    height: 44px;
+    width: 78px;
+    height: 54px;
+    flex-basis: 78px;
   }
 
   .dashboard-logout {
