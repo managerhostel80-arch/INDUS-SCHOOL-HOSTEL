@@ -335,10 +335,11 @@ function App() {
       try {
         result = responseBody ? JSON.parse(responseBody) : null;
       } catch {}
-      if (!res.ok || !result?.success) {
+      if (!res.ok || !result?.success || !result?.data) {
         window.alert(result?.error || 'Could not update request.');
         return;
       }
+      setRequests(previous => previous.map(request => request._id === id ? result.data : request));
       await fetchData();
       if (isCompletion) {
         setCompletionData(previous => {
@@ -1010,7 +1011,13 @@ function App() {
                     </div>
                   )}
                   {req.status === 'Accepted' && (
-                    <button onClick={() => updateStatus(req._id, 'In Progress')} style={{ width: '100%', padding: '6px', background: '#0dcaf0', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: 'pointer' }}>Start</button>
+                    <button
+                      onClick={() => updateStatus(req._id, 'In Progress')}
+                      disabled={Boolean(updatingRequests[req._id])}
+                      style={{ width: '100%', padding: '6px', background: '#0dcaf0', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: updatingRequests[req._id] ? 'wait' : 'pointer' }}
+                    >
+                      {updatingRequests[req._id] ? 'Starting…' : 'Start'}
+                    </button>
                   )}
                   {req.status === 'In Progress' && (
                     <div style={{ marginTop: '8px', borderTop: '1px solid #eee', paddingTop: '8px' }}>

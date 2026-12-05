@@ -1336,7 +1336,13 @@ function App() {
                   <p style={{ margin: '3px 0' }}>Reported by: {req.reportedByName || 'N/A'}</p>
                   <p style={{ margin: '3px 0' }}>Taken by: {req.assignedName || 'Not assigned'}</p>
                   {req.status === 'Accepted' && (
-                    <button onClick={() => updateStatus(req._id, 'In Progress')} style={{ width: '100%', padding: '6px', background: '#0dcaf0', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: 'pointer' }}>Start</button>
+                    <button
+                      onClick={() => updateStatus(req._id, 'In Progress')}
+                      disabled={Boolean(updatingRequests[req._id])}
+                      style={{ width: '100%', padding: '6px', background: '#0dcaf0', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: updatingRequests[req._id] ? 'wait' : 'pointer' }}
+                    >
+                      {updatingRequests[req._id] ? 'Starting…' : 'Start'}
+                    </button>
                   )}
                   {req.status === 'In Progress' && (
                     <div style={{ marginTop: '8px', borderTop: '1px solid #eee', paddingTop: '8px' }}>
