@@ -187,42 +187,28 @@ body {
   background: #ecfeff;
 }
 
-.dashboard-card-cinematic {
-  --card-title: #fff;
-  --card-subtitle: rgba(255, 255, 255, 0.9);
-  --card-border: rgba(255, 255, 255, 0.2);
+.dashboard-card-light-green {
+  --card-accent: #15803d;
+  --card-border: #86efac;
+  --card-title: #14532d;
+  --card-subtitle: #166534;
+  background: #dcfce7;
 }
 
-.dashboard-card-cinematic-teal {
-  --card-accent: #115e59;
-  background: linear-gradient(135deg, #0f766e, #134e4a);
-}
-
-.dashboard-card-cinematic-indigo {
-  --card-accent: #312e81;
-  background: linear-gradient(135deg, #4f46e5, #312e81);
-}
-
-.dashboard-card-cinematic-copper {
-  --card-accent: #78350f;
-  background: linear-gradient(135deg, #b45309, #78350f);
-}
-
-.dashboard-card-cinematic-green {
-  --card-accent: #14532d;
-  background: linear-gradient(135deg, #15803d, #14532d);
-}
-
-.dashboard-card-cinematic .dashboard-card-arrow {
-  color: #fff;
+.dashboard-card-light-purple {
+  --card-accent: #7e22ce;
+  --card-border: #c4b5fd;
+  --card-title: #4c1d95;
+  --card-subtitle: #5b21b6;
+  background: #ede9fe;
 }
 
 .dashboard-card-admin {
-  --card-accent: #334155;
-  --card-border: rgba(255, 255, 255, 0.2);
+  --card-accent: #1e3a8a;
+  --card-border: #1e3a8a;
   --card-title: #fff;
   --card-subtitle: rgba(255, 255, 255, 0.9);
-  background: linear-gradient(135deg, #475569, #1e293b);
+  background: #1e3a8a;
 }
 
 .dashboard-card-full {

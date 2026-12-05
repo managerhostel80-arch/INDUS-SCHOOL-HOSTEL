@@ -655,7 +655,7 @@ function App() {
               </button>
 
               {/* Report a Problem */}
-              <button onClick={() => setActiveTab('report')} className="dashboard-card" style={{ background: 'linear-gradient(135deg, #16a34a, #15803d)' }}>
+              <button onClick={() => setActiveTab('report')} className="dashboard-card dashboard-card-light-green">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">➕</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -667,7 +667,7 @@ function App() {
               </button>
 
               {/* New Complaints */}
-              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card" style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)' }}>
+              <button onClick={() => setActiveTab('new-complaint-view')} className="dashboard-card dashboard-card-light-purple">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">📥</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -680,7 +680,7 @@ function App() {
               </button>
 
               {/* Work in Progress */}
-              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card" style={{ background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)' }}>
+              <button onClick={() => setActiveTab('electrician-in-progress')} className="dashboard-card dashboard-card-light-purple">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">🔧</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -692,7 +692,7 @@ function App() {
               </button>
 
               {/* Completed */}
-              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card" style={{ background: 'linear-gradient(135deg, #0d9488, #0f766e)' }}>
+              <button onClick={() => setActiveTab('completed-status')} className="dashboard-card dashboard-card-light-green">
                 <div className="dashboard-card-top">
                   <div className="dashboard-card-icon">✅</div>
                   <div className="dashboard-card-arrow">›</div>
@@ -719,13 +719,10 @@ function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('db-management')}
-                className="dashboard-card dashboard-card-full"
+                className="dashboard-card dashboard-card-full dashboard-card-admin"
                 disabled={userRole !== 'admin'}
                 aria-label={userRole === 'admin' ? 'Admin Settings' : 'Admin Settings (unavailable to staff)'}
-                style={{
-                  background: 'linear-gradient(135deg, #475569, #334155)',
-                  ...(userRole !== 'admin' ? { opacity: 0.55, cursor: 'not-allowed' } : {})
-                }}
+                style={userRole !== 'admin' ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                   <div className="dashboard-card-icon">⚙️</div>
