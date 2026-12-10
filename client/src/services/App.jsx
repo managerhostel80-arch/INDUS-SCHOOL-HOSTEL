@@ -406,6 +406,32 @@ function App() {
     }
   };
 
+  const handleGoogleDriveBackup = async () => {
+    if (!backupKey.trim()) {
+      setBackupStatus('Enter the server backup key first.');
+      return;
+    }
+
+    setIsHandlingBackup(true);
+    setBackupStatus('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/db/backup/drive`, {
+        method: 'POST',
+        headers: { 'x-backup-key': backupKey }
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not back up to Google Drive.');
+      }
+
+      setBackupStatus('Backup saved to Google Drive successfully.');
+    } catch (error) {
+      setBackupStatus(error.message || 'Could not reach the server.');
+    } finally {
+      setIsHandlingBackup(false);
+    }
+  };
+
   const handleRestoreBackup = async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -1175,6 +1201,14 @@ function App() {
                 style={{ width: '100%', padding: '10px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '4px', opacity: isHandlingBackup ? 0.7 : 1 }}
               >
                 {isHandlingBackup ? 'Working...' : 'Export Backup'}
+              </button>
+              <button
+                type="button"
+                onClick={handleGoogleDriveBackup}
+                disabled={isHandlingBackup}
+                style={{ width: '100%', padding: '10px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '8px', opacity: isHandlingBackup ? 0.7 : 1 }}
+              >
+                {isHandlingBackup ? 'Working...' : 'Backup to Google Drive'}
               </button>
               <input
                 ref={restoreBackupInputRef}
