@@ -111,6 +111,71 @@ const getGoogleDrive = () => {
   return { drive: google.drive({ version: 'v3', auth }), folderId };
 };
 
+const createDriveBackup = async monthly => {
+  const { drive, folderId } = getGoogleDrive();
+  const exportedAt = new Date();
+  const month = exportedAt.toISOString().slice(0, 7);
+  const filename = monthly
+    ? `${DRIVE_BACKUP_PREFIX}monthly-${month}.json`
+    : `${DRIVE_BACKUP_PREFIX}${exportedAt.toISOString().replace(/[:.]/g, '-')}.json`;
+
+  if (monthly) {
+    const escapedFolderId = folderId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const existing = await drive.files.list({
+      q: `'${escapedFolderId}' in parents and name = '${filename}' and trashed = false`,
+      fields: 'files(id)',
+      pageSize: 1,
+      includeItemsFromAllDrives: true,
+      supportsAllDrives: true
+    });
+    if (existing.data.files?.length) {
+      return { alreadyExists: true, backup: existing.data.files[0] };
+    }
+  }
+
+  const backup = await createBackup();
+  const created = await drive.files.create({
+    requestBody: {
+      name: filename,
+      mimeType: 'application/json',
+      parents: [folderId]
+    },
+    media: {
+      mimeType: 'application/json',
+      body: Readable.from(Buffer.from(JSON.stringify(backup)))
+    },
+    fields: 'id,name,createdTime',
+    supportsAllDrives: true
+  });
+  return { alreadyExists: false, backup: created.data };
+};
+
+const startMonthlyBackupScheduler = () => {
+  const run = async () => {
+    try {
+      const { alreadyExists, backup } = await createDriveBackup(true);
+      if (alreadyExists) {
+        console.log(`Monthly database backup already exists for ${new Date().toISOString().slice(0, 7)}.`);
+      } else {
+        console.log('Monthly database backup saved to Google Drive:', backup.name);
+      }
+    } catch (error) {
+      console.error('Monthly database backup failed:', error);
+    }
+
+    const now = new Date();
+    const nextRun = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth() + 1,
+      1,
+      2
+    ));
+    setTimeout(run, Math.max(1000, nextRun.getTime() - Date.now()));
+  };
+
+  run();
+};
+
 const replaceCollection = async (Model, records) => {
   await Model.deleteMany({});
   if (records.length > 0) {
@@ -342,5 +407,7 @@ router.delete('/clear-subscriptions', async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+router.startMonthlyBackupScheduler = startMonthlyBackupScheduler;
 
 module.exports = router;

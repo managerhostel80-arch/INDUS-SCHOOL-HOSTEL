@@ -259,7 +259,9 @@ app.use((err, req, res, next) => {
 const PORT = Number(process.env.PORT) || 5000;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server listening on 0.0.0.0:${PORT}`);
-  connectDB().catch(error => {
+  connectDB().then(() => {
+    dbRoutes.startMonthlyBackupScheduler();
+  }).catch(error => {
     console.error('MongoDB connection failed; database-backed requests may fail:', error.message);
   });
 });
