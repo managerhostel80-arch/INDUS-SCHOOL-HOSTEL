@@ -1116,7 +1116,7 @@ function App() {
             {/* Footer Banner */}
             <div className="dashboard-announcement">
               <div className="dashboard-announcement-copy">
-                📢 Keep the hostel in good condition!<br />Report issues for quick resolution.
+                📢 Keep the School & Hostel in good condition!<br />Report issues for quick resolution.
               </div>
               <img className="dashboard-announcement-logo" src="/maintenance-worker.jpg?v=3" alt="Maintenance worker" />
             </div>
@@ -1140,7 +1140,7 @@ function App() {
               <div>
                 <label style={{ fontWeight: 'bold' }}>Category</label>
                 <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} style={inputStyle}>
-                  {['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(c => <option key={c} value={c}>{c}</option>)}
+                  {['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
@@ -1241,7 +1241,7 @@ function App() {
                 value={newComplaintsFilterCategory}
                 onChange={event => setNewComplaintsFilterCategory(event.target.value)}
               >
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(cat => (
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(cat => (
                   <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
                 ))}
               </select>
@@ -1335,6 +1335,11 @@ function App() {
                   </div>
                   <p style={{ margin: '3px 0' }}>Reported by: {req.reportedByName || 'N/A'}</p>
                   <p style={{ margin: '3px 0' }}>Taken by: {req.assignedName || 'Not assigned'}</p>
+                  {req.photo && (
+                    <div style={{ margin: '8px 0' }}>
+                      {renderPhoto('Complaint Photo', req.photo, `Complaint photo for ${req.requestId}`)}
+                    </div>
+                  )}
                   {req.status === 'Accepted' && (
                     <button
                       onClick={() => updateStatus(req._id, 'In Progress')}
@@ -1494,7 +1499,7 @@ function App() {
             <div className="completed-category-filter">
               <label htmlFor="completed-category-filter-select">Filter completed by category</label>
               <select id="completed-category-filter-select" value={completedFilterCategory} onChange={event => setCompletedFilterCategory(event.target.value)}>
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(cat => (
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(cat => (
                   <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
                 ))}
               </select>
@@ -1598,7 +1603,7 @@ function App() {
                 style={inputStyle}
               >
                 <option value="Completed">Completed (all categories)</option>
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(category => (
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(category => (
                   <option key={category} value={category}>{category === 'All' ? 'All categories' : category}</option>
                 ))}
               </select>

@@ -795,7 +795,7 @@ function App() {
               <div>
                 <label style={{ fontWeight: 'bold' }}>Category</label>
                 <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} style={inputStyle}>
-                  {['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(c => <option key={c} value={c}>{c}</option>)}
+                  {['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
@@ -946,7 +946,7 @@ function App() {
                 value={filterCategory}
                 onChange={event => setFilterCategory(event.target.value)}
               >
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(cat => (
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(cat => (
                   <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
                 ))}
               </select>
@@ -1107,7 +1107,7 @@ function App() {
             <div className="completed-category-filter">
               <label htmlFor="completed-category-filter-select">Filter completed by category</label>
               <select id="completed-category-filter-select" value={completedFilterCategory} onChange={event => setCompletedFilterCategory(event.target.value)}>
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(cat => (
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(cat => (
                   <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
                 ))}
               </select>
@@ -1209,7 +1209,7 @@ function App() {
                 style={inputStyle}
               >
                 <option value="Completed">Completed (all categories)</option>
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control'].map(category => (
+                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'].map(category => (
                   <option key={category} value={category}>{category === 'All' ? 'All categories' : category}</option>
                 ))}
               </select>
