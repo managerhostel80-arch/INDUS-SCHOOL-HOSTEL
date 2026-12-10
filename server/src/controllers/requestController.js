@@ -206,7 +206,7 @@ exports.deleteRequestsByStatus = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid request status.' });
     }
 
-    const validCategories = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Others', 'Sick Room'];
+    const validCategories = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
     const { category } = req.query;
     if (category !== undefined && category !== 'All' && !validCategories.includes(category)) {
       return res.status(400).json({ success: false, error: 'Invalid request category.' });
