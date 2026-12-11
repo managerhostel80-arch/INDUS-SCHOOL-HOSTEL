@@ -1123,7 +1123,7 @@ function App() {
                 </div>
                 {renderRequestDetails(req, false)}
                 <p style={{ margin: '3px 0' }}>Completed by: {req.assignedName || 'N/A'}</p>
-                <p style={{ margin: '3px 0' }}>Completer mobile: {req.assignedMobile || 'N/A'}</p>
+                <p style={{ margin: '3px 0' }}>Completed mobile: {req.assignedMobile || 'N/A'}</p>
                 <p style={{ margin: '3px 0' }}>Completed at: {formatDMYDate(req.completedAt)}</p>
                 {req.remarks && <p style={{ margin: '3px 0' }}>Completion remarks: {req.remarks}</p>}
                 
