@@ -849,7 +849,7 @@ function App() {
     if (level === 'Urgent') bg = '#dc3545';
     else if (level === 'High') bg = '#fd7e14';
     else if (level === 'Medium') bg = '#ffc107';
-    return <span style={{ padding: '2px 6px', borderRadius: '4px', background: bg, color: level === 'Medium' ? '#000' : '#fff', fontSize: '10px', fontWeight: 'bold' }}>{level || 'Medium'}</span>;
+    return <span style={{ padding: '2px 6px', borderRadius: '4px', background: bg, color: level === 'Medium' ? '#000' : '#fff', fontSize: '12px', fontWeight: 'bold' }}>{level || 'Medium'}</span>;
   };
 
   const getPhotoUrl = (photo) => {
@@ -1136,7 +1136,7 @@ function App() {
           <div style={{ background: 'white', padding: '12px', borderRadius: '8px', border: '1px solid #ddd' }}>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Report Issue</h3>
-            <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+            <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
               <div>
                 <label style={{ fontWeight: 'bold' }}>Category</label>
                 <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} style={inputStyle}>
@@ -1181,13 +1181,13 @@ function App() {
                   Take Photo with Camera
                 </button>
                 {formData.photo && (
-                  <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
+                  <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '12px', fontWeight: 'bold' }}>
                     ✓ Photo attached: {formData.photo.name}
                   </p>
                 )}
-                {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '11px' }}>{cameraError}</p>}
+                {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{cameraError}</p>}
               </div>
-              {reportError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{reportError}</p>}
+              {reportError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '14px' }}>{reportError}</p>}
               <button type="submit" disabled={isSubmittingReport} aria-busy={isSubmittingReport} style={{ padding: '10px', background: isSubmittingReport ? '#6c757d' : '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: isSubmittingReport ? 'wait' : 'pointer' }}>
                 {isSubmittingReport ? 'Submitting...' : 'Submit'}
               </button>
@@ -1247,20 +1247,20 @@ function App() {
               </select>
             </div>
             {(requests.length > 0 || (!isLoadingRequests && !requestLoadError)) && (
-              <p role="status" style={{ margin: '0 0 10px', padding: '8px', background: '#f4f6f9', borderRadius: '4px', fontSize: '12px' }}>
+              <p role="status" style={{ margin: '0 0 10px', padding: '8px', background: '#f4f6f9', borderRadius: '4px', fontSize: '14px' }}>
                 New: {pendingNewComplaintJobs.length} · Accepted: {acceptedComplaintJobs.length} · Complaints with photos: {complaintsWithPhoto.length} of {newComplaintCategoryRequests.length} (new with photos: {newComplaintsWithPhoto.length})
               </p>
             )}
             {isLoadingRequests && requests.length === 0 ? (
-              <p role="status" style={{ fontSize: '12px' }}>Connecting to the server and loading complaints...</p>
+              <p role="status" style={{ fontSize: '14px' }}>Connecting to the server and loading complaints...</p>
             ) : requestLoadError && requests.length === 0 ? (
-              <p role="alert" style={{ fontSize: '12px', color: '#b02a37' }}>Could not load complaints: {requestLoadError}</p>
+              <p role="alert" style={{ fontSize: '14px', color: '#b02a37' }}>Could not load complaints: {requestLoadError}</p>
             ) : newComplaintJobs.length === 0 ? (
-              <p style={{ fontSize: '12px' }}>No new or accepted complaints.</p>
+              <p style={{ fontSize: '14px' }}>No new or accepted complaints.</p>
             ) : newComplaintJobs.map(req => {
               const tech = selectedTechs[req._id] || { name: '', mobile: '' };
               return (
-                <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
+                <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '14px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <strong>{req.requestId} - {req.category}</strong>
                     {getUrgencyBadge(req.urgencyLevel)}
@@ -1294,12 +1294,12 @@ function App() {
             })}
             {complaintHistoryJobs.length > 0 && (
               <details style={{ marginTop: '10px', padding: '8px', background: '#f4f6f9', borderRadius: '6px' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 'bold', fontSize: '13px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 'bold', fontSize: '15px' }}>
                   In Progress and Completed Complaints ({complaintHistoryJobs.length})
                 </summary>
                 <div style={{ marginTop: '8px' }}>
                   {complaintHistoryJobs.map(req => (
-                    <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
+                    <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '14px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <strong>{req.requestId} - {req.category}</strong>
                         <b>{req.status}</b>
@@ -1319,14 +1319,14 @@ function App() {
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Work in Progress</h3>
             {workInProgressJobs.length === 0 ? (
-              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '12px', color: requestLoadError ? '#b02a37' : '#666' }}>
+              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '14px', color: requestLoadError ? '#b02a37' : '#666' }}>
                 {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No active work found.'}
               </p>
             ) : workInProgressJobs.map(req => {
               const hasCompletedPhoto = Boolean(completionData[req._id]?.completionPhoto);
               const hasCompletionVideo = Boolean(completionData[req._id]?.completionVideo);
               return (
-                <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
+                <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '14px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <strong>{req.requestId} - {req.category}</strong>
                     <span style={{ color: req.status === 'Completed' ? '#198754' : '#b02a37' }}>
@@ -1351,7 +1351,7 @@ function App() {
                   )}
                   {req.status === 'In Progress' && (
                     <div style={{ marginTop: '8px', borderTop: '1px solid #eee', paddingTop: '8px' }}>
-                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '11px' }}>
+                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '12px' }}>
                         Completion photo and video are optional.
                       </p>
                       <button
@@ -1363,7 +1363,7 @@ function App() {
                         Take Completed Work Photo with Camera
                       </button>
                       {hasCompletedPhoto && (
-                        <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
+                        <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '12px', fontWeight: 'bold' }}>
                           ✓ Completed photo attached: {completionData[req._id].completionPhoto.name}
                         </p>
                       )}
@@ -1375,14 +1375,14 @@ function App() {
                       >
                         Record Completion Video with Camera
                       </button>
-                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '11px' }}>Maximum recorded video size: 20 MB.</p>
+                      <p style={{ margin: '0 0 6px', color: '#666', fontSize: '12px' }}>Maximum recorded video size: 20 MB.</p>
                       {hasCompletionVideo && (
-                        <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '11px', fontWeight: 'bold' }}>
+                        <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '12px', fontWeight: 'bold' }}>
                           Completion video attached: {completionData[req._id].completionVideo.name}
                         </p>
                       )}
                       {completionCameraRequestId === req._id && completionCameraError && !completionCameraStream && (
-                        <p role="alert" style={{ margin: '6px 0', color: '#b02a37', fontSize: '11px' }}>
+                        <p role="alert" style={{ margin: '6px 0', color: '#b02a37', fontSize: '12px' }}>
                           {completionCameraError}
                           <button
                             type="button"
@@ -1506,11 +1506,11 @@ function App() {
             </div>
 
             {filteredCompletedJobs.length === 0 ? (
-              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '12px', color: requestLoadError ? '#b02a37' : '#666' }}>
+              <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '14px', color: requestLoadError ? '#b02a37' : '#666' }}>
                 {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No completed complaints found for this category.'}
               </p>
             ) : filteredCompletedJobs.map(req => (
-              <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
+              <div key={req._id} style={{ background: 'white', padding: '10px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #ddd', fontSize: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong>{req.requestId} - {req.category}</strong>
                   <b style={{ color: '#198754' }}>Completed</b>
@@ -1526,7 +1526,7 @@ function App() {
                   {renderPhoto('Completed Photo', req.completionPhoto, `Completed work for ${req.requestId}`)}
                 </div>
                 <section aria-label={`Videos for ${req.requestId}`} style={{ marginTop: '12px' }}>
-                  <h4 style={{ margin: '0 0 8px', fontSize: '13px' }}>Videos</h4>
+                  <h4 style={{ margin: '0 0 8px', fontSize: '15px' }}>Videos</h4>
                   {req.completionVideo || req.progressVideo || req.video ? (
                     <div style={{ display: 'grid', gap: '12px' }}>
                       {renderVideo('Completion Video', req.completionVideo, `Completion video for ${req.requestId}`)}
@@ -1544,12 +1544,12 @@ function App() {
 
         {/* SETTINGS TAB */}
         {activeTab === 'db-management' && userRole === 'admin' && (
-          <div style={{ background: 'white', padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '12px' }}>
+          <div style={{ background: 'white', padding: '12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px' }}>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Settings</h3>
             <p>Requests: <b>{dbStats.requests}</b></p>
             <section aria-labelledby="database-backup-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #b6d4fe', borderRadius: '6px' }}>
-              <h4 id="database-backup-heading" style={{ margin: '0 0 8px', fontSize: '13px' }}>Database Backup</h4>
+              <h4 id="database-backup-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Database Backup</h4>
               <label htmlFor="database-backup-key" style={{ display: 'block', marginBottom: '4px' }}>Server backup key</label>
               <input
                 id="database-backup-key"
@@ -1594,7 +1594,7 @@ function App() {
               {backupStatus && <p role="status" style={{ margin: '8px 0 0', color: backupStatus.includes('successfully') || backupStatus.includes('downloaded') ? '#198754' : '#b02a37' }}>{backupStatus}</p>}
             </section>
             <section aria-labelledby="delete-completed-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #f1aeb5', borderRadius: '6px' }}>
-              <h4 id="delete-completed-heading" style={{ margin: '0 0 8px', fontSize: '13px' }}>Delete Completed Complaints</h4>
+              <h4 id="delete-completed-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Delete Completed Complaints</h4>
               <label htmlFor="delete-completed-category" style={{ display: 'block', marginBottom: '4px' }}>Filter completed complaints</label>
               <select
                 id="delete-completed-category"
@@ -1647,7 +1647,7 @@ const inputStyle = {
   borderRadius: '4px',
   border: '1px solid #ccc',
   boxSizing: 'border-box',
-  fontSize: '12px'
+  fontSize: '14px'
 };
 
 const loginInputStyle = {
