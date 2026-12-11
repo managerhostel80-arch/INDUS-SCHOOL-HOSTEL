@@ -771,9 +771,9 @@ function App() {
             {/* Footer Banner */}
             <div className="dashboard-announcement">
               <div className="dashboard-announcement-copy">
-                📢 Keep the hostel in good condition!<br />Report issues for quick resolution.
+                📢 Keep the School & Hostel in good condition!<br />Report issues for quick resolution.
               </div>
-              <img className="dashboard-announcement-logo" src="/maintenance-worker.jpg?v=3" alt="Maintenance worker" />
+              <img className="dashboard-announcement-logo" src="/dashboard-maintenance.png?v=1" alt="Maintenance worker" />
             </div>
 
             {/* Logout Button matching Reference Bottom Bar */}
