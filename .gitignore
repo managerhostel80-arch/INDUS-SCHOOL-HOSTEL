@@ -4,3 +4,4 @@
 !**/.env.example
 **/dist/
 server/uploads/
+server/backups/

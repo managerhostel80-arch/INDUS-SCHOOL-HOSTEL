@@ -1,5 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
+const fs = require('fs/promises');
+const path = require('path');
 const { Readable } = require('stream');
 const { google } = require('googleapis');
 const router = express.Router();
@@ -11,6 +13,12 @@ const { resolveServiceAccountCredentials } = require('../utils/googleServiceAcco
 const BACKUP_FORMAT = 'indus-hostel-maintenance-backup';
 const DRIVE_BACKUP_PREFIX = 'hostel-maintenance-backup-';
 const MAX_BACKUP_SIZE = 50 * 1024 * 1024;
+const LOCAL_BACKUP_DIRECTORY = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  process.env.DB_BACKUP_DIRECTORY || 'backups'
+);
 const backupModels = {
   requests: MaintenanceRequest,
   teamMembers: MaintenanceTeam,
@@ -152,27 +160,73 @@ const createDriveBackup = async monthly => {
 
 const startMonthlyBackupScheduler = () => {
   const run = async () => {
+    let shouldRunNextMonth = false;
     try {
-      const { alreadyExists, backup } = await createDriveBackup(true);
-      if (alreadyExists) {
-        console.log(`Monthly database backup already exists for ${new Date().toISOString().slice(0, 7)}.`);
-      } else {
-        console.log('Monthly database backup saved to Google Drive:', backup.name);
+      await fs.mkdir(LOCAL_BACKUP_DIRECTORY, { recursive: true });
+
+      const month = new Date().toISOString().slice(0, 7);
+      const filename = `${DRIVE_BACKUP_PREFIX}monthly-${month}.json`;
+      const backupPath = path.join(LOCAL_BACKUP_DIRECTORY, filename);
+      try {
+        const existingBackup = JSON.parse(await fs.readFile(backupPath, 'utf8'));
+        if (
+          existingBackup.format !== BACKUP_FORMAT ||
+          existingBackup.version !== 1 ||
+          !existingBackup.collections ||
+          Object.keys(backupModels).some(name => !Array.isArray(existingBackup.collections[name]))
+        ) {
+          throw new Error(`The existing monthly backup is invalid: ${backupPath}`);
+        }
+        console.log(`Monthly database backup already exists for ${month}:`, backupPath);
+        shouldRunNextMonth = true;
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+
+        const backup = await createBackup();
+        const temporaryPath = `${backupPath}.${process.pid}.${Date.now()}.tmp`;
+        try {
+          await fs.writeFile(temporaryPath, `${JSON.stringify(backup, null, 2)}\n`, {
+            encoding: 'utf8',
+            flag: 'wx',
+            mode: 0o600
+          });
+          await fs.rename(temporaryPath, backupPath);
+        } catch (backupError) {
+          try {
+            await fs.unlink(temporaryPath);
+          } catch (cleanupError) {
+            if (cleanupError.code !== 'ENOENT') {
+              console.error('Could not remove temporary monthly backup file:', cleanupError);
+            }
+          }
+          throw backupError;
+        }
+        console.log('Monthly database backup saved to local disk:', backupPath);
+        shouldRunNextMonth = true;
       }
     } catch (error) {
-      console.error('Monthly database backup failed:', error);
+      console.error('Monthly local database backup failed:', error);
     }
 
-    const now = new Date();
-    const nextRun = new Date(Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth() + 1,
-      1,
-      2
-    ));
-    setTimeout(run, Math.max(1000, nextRun.getTime() - Date.now()));
+    if (process.env.RENDER && !process.env.DB_BACKUP_DIRECTORY) {
+      console.warn('Render uses ephemeral storage by default. Set DB_BACKUP_DIRECTORY to a persistent disk mount path to retain monthly backups after restarts.');
+    }
+
+    if (shouldRunNextMonth) {
+      const now = new Date();
+      const nextRun = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth() + 1,
+        1,
+        2
+      ));
+      setTimeout(run, Math.max(1000, nextRun.getTime() - Date.now()));
+    } else {
+      setTimeout(run, 24 * 60 * 60 * 1000);
+    }
   };
 
+  console.log('Monthly local database backups directory:', LOCAL_BACKUP_DIRECTORY);
   run();
 };
 
