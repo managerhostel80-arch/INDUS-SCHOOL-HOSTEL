@@ -217,17 +217,45 @@ exports.deleteRequestsByStatus = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid request status.' });
     }
 
-    const validCategories = [...SCHOOL_CATEGORIES, ...HOSTEL_CATEGORIES];
-    const { category } = req.query;
+    const validCategories = ['School', ...SCHOOL_CATEGORIES, ...HOSTEL_CATEGORIES];
+    const { category, categoryGroup } = req.query;
+    if (categoryGroup !== undefined && !['School', 'Hostel'].includes(categoryGroup)) {
+      return res.status(400).json({ success: false, error: 'Invalid request category group.' });
+    }
+
+    const groupCategories = categoryGroup === 'School'
+      ? [...SCHOOL_CATEGORIES, 'School']
+      : categoryGroup === 'Hostel'
+        ? HOSTEL_CATEGORIES
+        : validCategories;
     if (category !== undefined && category !== 'All' && !validCategories.includes(category)) {
       return res.status(400).json({ success: false, error: 'Invalid request category.' });
     }
+    if (category !== undefined && category !== 'All' && !groupCategories.includes(category)) {
+      return res.status(400).json({ success: false, error: 'Request category does not match the selected category group.' });
+    }
 
     const filter = { status };
-    if (category && category !== 'All') filter.category = category;
+    if (categoryGroup === 'School') {
+      filter.$or = [
+        { categoryGroup: 'School' },
+        { categoryGroup: { $exists: false }, category: 'School' }
+      ];
+    } else if (categoryGroup === 'Hostel') {
+      filter.$or = [{ categoryGroup: 'Hostel' }, { categoryGroup: { $exists: false } }];
+    }
+    if (category && category !== 'All') {
+      filter.category = category;
+    } else if (categoryGroup) {
+      filter.category = { $in: groupCategories };
+    }
 
     const result = await MaintenanceRequest.deleteMany(filter);
-    const categoryDescription = category && category !== 'All' ? ` in ${category}` : '';
+    const categoryDescription = category && category !== 'All'
+      ? ` in ${category}`
+      : categoryGroup
+        ? ` in ${categoryGroup} categories`
+        : '';
     res.json({
       success: true,
       deletedCount: result.deletedCount,

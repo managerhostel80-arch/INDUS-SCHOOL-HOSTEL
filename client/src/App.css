@@ -505,6 +505,26 @@ body {
   font-weight: 700;
 }
 
+.category-group-filter {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.category-group-filter select {
+  width: min(100%, 260px);
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 5px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-weight: 400;
+}
+
 .completed-category-filter select,
 .dashboard-category-filters select {
   width: min(100%, 260px);

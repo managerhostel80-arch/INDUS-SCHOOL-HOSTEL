@@ -7,6 +7,27 @@ const BLOCKED_NOTIFICATION_MESSAGE = 'Notifications are blocked on this device. 
 const SCHOOL_CATEGORIES = ['Sumeru House', 'Nilagiri House', 'Aravalli House', 'Kailash House', 'Himadri House', 'Vindya House', 'Sahyadri House'];
 const HOSTEL_CATEGORIES = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
 
+const getRequestCategoryGroup = request => (
+  request.categoryGroup || (SCHOOL_CATEGORIES.includes(request.category) || request.category === 'School' ? 'School' : 'Hostel')
+);
+
+const CategoryGroupButtons = ({ selectedGroup, onSelect, ariaLabel }) => (
+  <div className="report-category-group-buttons" role="group" aria-label={ariaLabel}>
+    <button
+      type="button"
+      className="report-category-group-button school"
+      aria-pressed={selectedGroup === 'School'}
+      onClick={() => onSelect('School')}
+    >School</button>
+    <button
+      type="button"
+      className="report-category-group-button hostel"
+      aria-pressed={selectedGroup === 'Hostel'}
+      onClick={() => onSelect('Hostel')}
+    >Hostel</button>
+  </div>
+);
+
 const readApiJson = async (response, action) => {
   const responseText = await response.text();
   try {
@@ -89,8 +110,13 @@ function App() {
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [requestLoadError, setRequestLoadError] = useState('');
   const [stats, setStats] = useState({ new: 0, accepted: 0, inProgress: 0, completed: 0 });
+  const [newComplaintsFilterGroup, setNewComplaintsFilterGroup] = useState('Hostel');
   const [newComplaintsFilterCategory, setNewComplaintsFilterCategory] = useState('All');
+  const [workInProgressFilterGroup, setWorkInProgressFilterGroup] = useState('Hostel');
+  const [workInProgressFilterCategory, setWorkInProgressFilterCategory] = useState('All');
+  const [completedFilterGroup, setCompletedFilterGroup] = useState('Hostel');
   const [completedFilterCategory, setCompletedFilterCategory] = useState('All');
+  const [completedDeleteCategoryGroup, setCompletedDeleteCategoryGroup] = useState('Hostel');
   const [completedDeleteCategory, setCompletedDeleteCategory] = useState('All');
   const [isDeletingCompleted, setIsDeletingCompleted] = useState(false);
   const [submittedRequest, setSubmittedRequest] = useState(null);
@@ -813,25 +839,27 @@ function App() {
   const handleDeleteCompletedRequests = async () => {
     const matchingCount = requests.filter(request =>
       request.status === 'Completed' &&
-      (completedDeleteCategory === 'All' ||
-        completedDeleteCategory === 'Completed' ||
-        request.category === completedDeleteCategory)
+      (completedDeleteCategory === 'Completed' ||
+        (getRequestCategoryGroup(request) === completedDeleteCategoryGroup &&
+          (completedDeleteCategory === 'All' || request.category === completedDeleteCategory)))
     ).length;
     if (matchingCount === 0) {
       window.alert('There are no completed complaints in this category.');
       return;
     }
 
-    const categoryDescription = completedDeleteCategory === 'All' || completedDeleteCategory === 'Completed'
+    const categoryDescription = completedDeleteCategory === 'Completed'
       ? 'all categories'
-      : completedDeleteCategory;
+      : completedDeleteCategory === 'All'
+        ? `${completedDeleteCategoryGroup} categories`
+        : completedDeleteCategory;
     if (!window.confirm(`Permanently delete ${matchingCount} completed complaint(s) from ${categoryDescription}?`)) return;
 
     setIsDeletingCompleted(true);
     try {
-      const query = completedDeleteCategory === 'All' || completedDeleteCategory === 'Completed'
+      const query = completedDeleteCategory === 'Completed'
         ? ''
-        : `?category=${encodeURIComponent(completedDeleteCategory)}`;
+        : `?categoryGroup=${encodeURIComponent(completedDeleteCategoryGroup)}&category=${encodeURIComponent(completedDeleteCategory)}`;
       const response = await fetch(`${API_BASE_URL}/api/requests/status/Completed${query}`, { method: 'DELETE' });
       const result = await response.json();
       if (!response.ok || !result?.success) {
@@ -925,10 +953,14 @@ function App() {
   );
 
   const completedJobs = requests.filter(r => r.status === 'Completed');
-  const filteredCompletedJobs = completedFilterCategory === 'All' ? completedJobs : completedJobs.filter(r => r.category === completedFilterCategory);
-  const newComplaintCategoryRequests = newComplaintsFilterCategory === 'All'
-    ? requests
-    : requests.filter(r => r.category === newComplaintsFilterCategory);
+  const filteredCompletedJobs = completedJobs.filter(request =>
+    getRequestCategoryGroup(request) === completedFilterGroup &&
+    (completedFilterCategory === 'All' || request.category === completedFilterCategory)
+  );
+  const newComplaintCategoryRequests = requests.filter(request =>
+    getRequestCategoryGroup(request) === newComplaintsFilterGroup &&
+    (newComplaintsFilterCategory === 'All' || request.category === newComplaintsFilterCategory)
+  );
   const pendingNewComplaintJobs = newComplaintCategoryRequests.filter(r => r.status === 'New');
   const acceptedComplaintJobs = newComplaintCategoryRequests.filter(r => r.status === 'Accepted');
   const newComplaintJobs = newComplaintCategoryRequests.filter(r => r.status === 'New' || r.status === 'Accepted');
@@ -936,6 +968,10 @@ function App() {
   const complaintsWithPhoto = newComplaintCategoryRequests.filter(r => Boolean(r.photo));
   const newComplaintsWithPhoto = pendingNewComplaintJobs.filter(r => Boolean(r.photo));
   const workInProgressJobs = requests.filter(r => r.status === 'Accepted' || r.status === 'In Progress');
+  const filteredWorkInProgressJobs = workInProgressJobs.filter(request =>
+    getRequestCategoryGroup(request) === workInProgressFilterGroup &&
+    (workInProgressFilterCategory === 'All' || request.category === workInProgressFilterCategory)
+  );
 
   if (!isLoggedIn) {
     return (
@@ -1141,21 +1177,12 @@ function App() {
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Report Issue</h3>
             <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
               <div>
-                <label style={{ fontWeight: 'bold' }}>School or Hostel</label>
-                <div className="report-category-group-buttons" role="group" aria-label="Choose School or Hostel">
-                  <button
-                    type="button"
-                    className="report-category-group-button school"
-                    aria-pressed={formData.categoryGroup === 'School'}
-                    onClick={() => setFormData({ ...formData, categoryGroup: 'School', category: '' })}
-                  >School</button>
-                  <button
-                    type="button"
-                    className="report-category-group-button hostel"
-                    aria-pressed={formData.categoryGroup === 'Hostel'}
-                    onClick={() => setFormData({ ...formData, categoryGroup: 'Hostel', category: '' })}
-                  >Hostel</button>
-                </div>
+                <span style={{ fontWeight: 'bold' }}>School or Hostel</span>
+                <CategoryGroupButtons
+                  selectedGroup={formData.categoryGroup}
+                  ariaLabel="Choose School or Hostel"
+                  onSelect={group => setFormData({ ...formData, categoryGroup: group, category: '' })}
+                />
               </div>
               <div>
                 <label style={{ fontWeight: 'bold' }}>Category</label>
@@ -1264,20 +1291,26 @@ function App() {
           <div>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>New Complaints</h3>
-            <div className="completed-category-filter">
-              <label htmlFor="new-complaints-category-filter-select">Filter complaints by category</label>
+            <div className="category-group-filter">
+              <span>Filter complaints</span>
+              <CategoryGroupButtons
+                selectedGroup={newComplaintsFilterGroup}
+                ariaLabel="Filter new complaints by School or Hostel"
+                onSelect={group => {
+                  setNewComplaintsFilterGroup(group);
+                  setNewComplaintsFilterCategory('All');
+                }}
+              />
+              <label htmlFor="new-complaints-category-filter-select">Category</label>
               <select
                 id="new-complaints-category-filter-select"
                 value={newComplaintsFilterCategory}
                 onChange={event => setNewComplaintsFilterCategory(event.target.value)}
               >
-                <option value="All">All categories</option>
-                <optgroup label="School">
-                  {SCHOOL_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                </optgroup>
-                <optgroup label="Hostel">
-                  {HOSTEL_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                </optgroup>
+                <option value="All">All {newComplaintsFilterGroup} categories</option>
+                {(newComplaintsFilterGroup === 'School' ? SCHOOL_CATEGORIES : HOSTEL_CATEGORIES).map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
               </select>
             </div>
             {(requests.length > 0 || (!isLoadingRequests && !requestLoadError)) && (
@@ -1352,11 +1385,33 @@ function App() {
           <div>
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Work in Progress</h3>
-            {workInProgressJobs.length === 0 ? (
+            <div className="category-group-filter">
+              <span>Filter active work</span>
+              <CategoryGroupButtons
+                selectedGroup={workInProgressFilterGroup}
+                ariaLabel="Filter active work by School or Hostel"
+                onSelect={group => {
+                  setWorkInProgressFilterGroup(group);
+                  setWorkInProgressFilterCategory('All');
+                }}
+              />
+              <label htmlFor="work-in-progress-category-filter">Category</label>
+              <select
+                id="work-in-progress-category-filter"
+                value={workInProgressFilterCategory}
+                onChange={event => setWorkInProgressFilterCategory(event.target.value)}
+              >
+                <option value="All">All {workInProgressFilterGroup} categories</option>
+                {(workInProgressFilterGroup === 'School' ? SCHOOL_CATEGORIES : HOSTEL_CATEGORIES).map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            {filteredWorkInProgressJobs.length === 0 ? (
               <p role={requestLoadError ? 'alert' : 'status'} style={{ fontSize: '14px', color: requestLoadError ? '#b02a37' : '#666' }}>
                 {isLoadingRequests ? 'Connecting to the server and loading complaints...' : requestLoadError ? `Could not load complaints: ${requestLoadError}` : 'No active work found.'}
               </p>
-            ) : workInProgressJobs.map(req => {
+            ) : filteredWorkInProgressJobs.map(req => {
               const hasCompletedPhoto = Boolean(completionData[req._id]?.completionPhoto);
               const hasCompletionVideo = Boolean(completionData[req._id]?.completionVideo);
               return (
@@ -1530,20 +1585,26 @@ function App() {
             <button onClick={() => setActiveTab('admin-dashboard')} className="dashboard-back-button">← Back to Dashboard</button>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Completed Jobs ({filteredCompletedJobs.length})</h3>
             
-            <div className="completed-category-filter">
-              <label htmlFor="completed-category-filter-select">Filter completed by category</label>
-              <select id="completed-category-filter-select" value={completedFilterCategory} onChange={event => setCompletedFilterCategory(event.target.value)}>
-                <option value="All">All categories</option>
-                <optgroup label="School">
-                  {SCHOOL_CATEGORIES.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </optgroup>
-                <optgroup label="Hostel">
-                  {HOSTEL_CATEGORIES.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </optgroup>
+            <div className="category-group-filter">
+              <span>Filter completed jobs</span>
+              <CategoryGroupButtons
+                selectedGroup={completedFilterGroup}
+                ariaLabel="Filter completed jobs by School or Hostel"
+                onSelect={group => {
+                  setCompletedFilterGroup(group);
+                  setCompletedFilterCategory('All');
+                }}
+              />
+              <label htmlFor="completed-category-filter-select">Category</label>
+              <select
+                id="completed-category-filter-select"
+                value={completedFilterCategory}
+                onChange={event => setCompletedFilterCategory(event.target.value)}
+              >
+                <option value="All">All {completedFilterGroup} categories</option>
+                {(completedFilterGroup === 'School' ? SCHOOL_CATEGORIES : HOSTEL_CATEGORIES).map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
               </select>
             </div>
 
@@ -1637,32 +1698,36 @@ function App() {
             </section>
             <section aria-labelledby="delete-completed-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #f1aeb5', borderRadius: '6px' }}>
               <h4 id="delete-completed-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Delete Completed Complaints</h4>
-              <label htmlFor="delete-completed-category" style={{ display: 'block', marginBottom: '4px' }}>Filter completed complaints</label>
-              <select
-                id="delete-completed-category"
-                value={completedDeleteCategory}
-                onChange={event => setCompletedDeleteCategory(event.target.value)}
-                style={inputStyle}
-              >
-                <option value="Completed">Completed (all categories)</option>
-                <option value="All">All categories</option>
-                <optgroup label="School">
-                  {SCHOOL_CATEGORIES.map(category => (
+              <div className="category-group-filter">
+                <span>Filter completed complaints</span>
+                <CategoryGroupButtons
+                  selectedGroup={completedDeleteCategoryGroup}
+                  ariaLabel="Filter completed complaints by School or Hostel"
+                  onSelect={group => {
+                    setCompletedDeleteCategoryGroup(group);
+                    setCompletedDeleteCategory('All');
+                  }}
+                />
+                <label htmlFor="delete-completed-category">Category</label>
+                <select
+                  id="delete-completed-category"
+                  value={completedDeleteCategory}
+                  onChange={event => setCompletedDeleteCategory(event.target.value)}
+                  style={inputStyle}
+                >
+                  <option value="Completed">Completed (all categories)</option>
+                  <option value="All">All {completedDeleteCategoryGroup} categories</option>
+                  {(completedDeleteCategoryGroup === 'School' ? SCHOOL_CATEGORIES : HOSTEL_CATEGORIES).map(category => (
                     <option key={category} value={category}>{category}</option>
                   ))}
-                </optgroup>
-                <optgroup label="Hostel">
-                  {HOSTEL_CATEGORIES.map(category => (
-                    <option key={category} value={category}>{category}</option>
-                  ))}
-                </optgroup>
-              </select>
+                </select>
+              </div>
               <p style={{ margin: '6px 0', color: '#555' }}>
                 {requests.filter(request =>
                   request.status === 'Completed' &&
-                  (completedDeleteCategory === 'All' ||
-                    completedDeleteCategory === 'Completed' ||
-                    request.category === completedDeleteCategory)
+                  (completedDeleteCategory === 'Completed' ||
+                    (getRequestCategoryGroup(request) === completedDeleteCategoryGroup &&
+                      (completedDeleteCategory === 'All' || request.category === completedDeleteCategory)))
                 ).length} completed complaint(s) match this category.
               </p>
               <button
