@@ -1142,18 +1142,20 @@ function App() {
             <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
               <div>
                 <label style={{ fontWeight: 'bold' }}>School or Hostel</label>
-                <select
-                  value={formData.categoryGroup}
-                  onChange={event => setFormData({
-                    ...formData,
-                    categoryGroup: event.target.value,
-                    category: ''
-                  })}
-                  style={inputStyle}
-                >
-                  <option value="School">School</option>
-                  <option value="Hostel">Hostel</option>
-                </select>
+                <div className="report-category-group-buttons" role="group" aria-label="Choose School or Hostel">
+                  <button
+                    type="button"
+                    className="report-category-group-button school"
+                    aria-pressed={formData.categoryGroup === 'School'}
+                    onClick={() => setFormData({ ...formData, categoryGroup: 'School', category: '' })}
+                  >School</button>
+                  <button
+                    type="button"
+                    className="report-category-group-button hostel"
+                    aria-pressed={formData.categoryGroup === 'Hostel'}
+                    onClick={() => setFormData({ ...formData, categoryGroup: 'Hostel', category: '' })}
+                  >Hostel</button>
+                </div>
               </div>
               <div>
                 <label style={{ fontWeight: 'bold' }}>Category</label>
