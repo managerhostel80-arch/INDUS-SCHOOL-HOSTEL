@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const maintenanceRequestSchema = new mongoose.Schema({
   requestId: { type: String, required: true, unique: true },
+  categoryGroup: { type: String, enum: ['School', 'Hostel'], default: 'Hostel' },
   category: { type: String, required: true },
   location: { type: String, required: true },
   problemDescription: { type: String, default: '' },

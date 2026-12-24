@@ -11,6 +11,8 @@ try {
 const getUploadedFileUrl = (file) => (
   file?.path?.startsWith('http') ? file.path : file ? `/uploads/${file.filename}` : ''
 );
+const SCHOOL_CATEGORIES = ['Sumeru House', 'Nilagiri House', 'Aravalli House', 'Kailash House', 'Himadri House', 'Vindya House', 'Sahyadri House'];
+const HOSTEL_CATEGORIES = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
 
 const createRequestWithUniqueId = async (requestData) => {
   while (true) {
@@ -62,6 +64,7 @@ exports.getRequests = async (req, res) => {
 exports.createRequest = async (req, res) => {
   try {
     const { 
+      categoryGroup = 'Hostel',
       category, 
       location, 
       problemDescription, 
@@ -74,7 +77,10 @@ exports.createRequest = async (req, res) => {
     if (!['Medium', 'High', 'Urgent'].includes(urgencyLevel)) {
       return res.status(400).json({ success: false, error: 'A valid urgency level is required.' });
     }
-    const validCategories = ['School', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
+    if (!['School', 'Hostel'].includes(categoryGroup)) {
+      return res.status(400).json({ success: false, error: 'A valid school or hostel selection is required.' });
+    }
+    const validCategories = categoryGroup === 'School' ? SCHOOL_CATEGORIES : HOSTEL_CATEGORIES;
     if (!validCategories.includes(category)) {
       return res.status(400).json({ success: false, error: 'A valid category is required.' });
     }
@@ -84,6 +90,7 @@ exports.createRequest = async (req, res) => {
     const video = getUploadedFileUrl(files.video?.[0]);
 
     const savedRequest = await createRequestWithUniqueId({
+      categoryGroup,
       category,
       location,
       problemDescription,
@@ -210,7 +217,7 @@ exports.deleteRequestsByStatus = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid request status.' });
     }
 
-    const validCategories = ['School', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
+    const validCategories = [...SCHOOL_CATEGORIES, ...HOSTEL_CATEGORIES];
     const { category } = req.query;
     if (category !== undefined && category !== 'All' && !validCategories.includes(category)) {
       return res.status(400).json({ success: false, error: 'Invalid request category.' });

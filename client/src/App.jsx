@@ -4,6 +4,7 @@ import './App.css';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://indus-school-hostel.onrender.com').replace(/\/+$/, '');
 const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
 const BLOCKED_NOTIFICATION_MESSAGE = 'Notifications are blocked on this device. In Chrome, open Settings > Site settings > Notifications and allow this site. For an installed shortcut, also check Android Settings > Apps > Hostel 360 > Notifications. Reopen the app and tap Enable notifications again.';
+const SCHOOL_CATEGORIES = ['Sumeru House', 'Nilagiri House', 'Aravalli House', 'Kailash House', 'Himadri House', 'Vindya House', 'Sahyadri House'];
 const HOSTEL_CATEGORIES = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
 
 const readApiJson = async (response, action) => {
@@ -97,6 +98,7 @@ function App() {
   const [reportError, setReportError] = useState('');
 
   const [formData, setFormData] = useState({
+    categoryGroup: 'Hostel',
     category: 'Electrical',
     location: '',
     problemDescription: '',
@@ -354,7 +356,7 @@ function App() {
       }
       setSubmittedRequest(result.data);
       setActiveTab('success-screen');
-      setFormData({ category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null });
+      setFormData({ categoryGroup: 'Hostel', category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null });
       await fetchData();
     } catch (err) {
       console.error('Submission error:', err);
@@ -1139,12 +1141,34 @@ function App() {
             <h3 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Report Issue</h3>
             <form onSubmit={handleReportSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
               <div>
-                <label style={{ fontWeight: 'bold' }}>Category</label>
-                <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} style={inputStyle}>
+                <label style={{ fontWeight: 'bold' }}>School or Hostel</label>
+                <select
+                  value={formData.categoryGroup}
+                  onChange={event => setFormData({
+                    ...formData,
+                    categoryGroup: event.target.value,
+                    category: ''
+                  })}
+                  style={inputStyle}
+                >
                   <option value="School">School</option>
-                  <optgroup label="Hostel">
-                    {HOSTEL_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </optgroup>
+                  <option value="Hostel">Hostel</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontWeight: 'bold' }}>Category</label>
+                <select
+                  value={formData.category}
+                  onChange={event => setFormData({ ...formData, category: event.target.value })}
+                  style={inputStyle}
+                  required
+                >
+                  <option value="">Select a category</option>
+                  {formData.categoryGroup === 'Hostel' ? (
+                    HOSTEL_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)
+                  ) : (
+                    SCHOOL_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)
+                  )}
                 </select>
               </div>
               <div>
@@ -1192,7 +1216,7 @@ function App() {
                 {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{cameraError}</p>}
               </div>
               {reportError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '14px' }}>{reportError}</p>}
-              <button type="submit" disabled={isSubmittingReport} aria-busy={isSubmittingReport} style={{ padding: '10px', background: isSubmittingReport ? '#6c757d' : '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: isSubmittingReport ? 'wait' : 'pointer' }}>
+              <button type="submit" disabled={isSubmittingReport || !formData.category} aria-busy={isSubmittingReport} style={{ padding: '10px', background: isSubmittingReport || !formData.category ? '#6c757d' : '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: isSubmittingReport ? 'wait' : 'pointer' }}>
                 {isSubmittingReport ? 'Submitting...' : 'Submit'}
               </button>
             </form>
@@ -1245,9 +1269,13 @@ function App() {
                 value={newComplaintsFilterCategory}
                 onChange={event => setNewComplaintsFilterCategory(event.target.value)}
               >
-                {['All', 'School', ...HOSTEL_CATEGORIES].map(cat => (
-                  <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
-                ))}
+                <option value="All">All categories</option>
+                <optgroup label="School">
+                  {SCHOOL_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                </optgroup>
+                <optgroup label="Hostel">
+                  {HOSTEL_CATEGORIES.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                </optgroup>
               </select>
             </div>
             {(requests.length > 0 || (!isLoadingRequests && !requestLoadError)) && (
@@ -1504,7 +1532,11 @@ function App() {
               <label htmlFor="completed-category-filter-select">Filter completed by category</label>
               <select id="completed-category-filter-select" value={completedFilterCategory} onChange={event => setCompletedFilterCategory(event.target.value)}>
                 <option value="All">All categories</option>
-                <option value="School">School</option>
+                <optgroup label="School">
+                  {SCHOOL_CATEGORIES.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </optgroup>
                 <optgroup label="Hostel">
                   {HOSTEL_CATEGORIES.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
@@ -1611,9 +1643,17 @@ function App() {
                 style={inputStyle}
               >
                 <option value="Completed">Completed (all categories)</option>
-                {['All', 'School', ...HOSTEL_CATEGORIES].map(category => (
-                  <option key={category} value={category}>{category === 'All' ? 'All categories' : category}</option>
-                ))}
+                <option value="All">All categories</option>
+                <optgroup label="School">
+                  {SCHOOL_CATEGORIES.map(category => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Hostel">
+                  {HOSTEL_CATEGORIES.map(category => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </optgroup>
               </select>
               <p style={{ margin: '6px 0', color: '#555' }}>
                 {requests.filter(request =>
