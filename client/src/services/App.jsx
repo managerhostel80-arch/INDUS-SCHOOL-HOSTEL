@@ -3,6 +3,7 @@ import '../App.css';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://indus-school-hostel.onrender.com').replace(/\/+$/, '');
 const BLOCKED_NOTIFICATION_MESSAGE = 'Notifications are blocked on this device. In Chrome, open Settings > Site settings > Notifications and allow this site. For an installed shortcut, also check Android Settings > Apps > Hostel 360 > Notifications. Reopen the app and tap Enable notifications again.';
+const HOSTEL_CATEGORIES = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
 
 const urlBase64ToUint8Array = (base64String) => {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -795,7 +796,10 @@ function App() {
               <div>
                 <label style={{ fontWeight: 'bold' }}>Category</label>
                 <select value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} style={inputStyle}>
-                  {['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'].map(c => <option key={c} value={c}>{c}</option>)}
+                  <option value="School">School</option>
+                  <optgroup label="Hostel">
+                    {HOSTEL_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
                 </select>
               </div>
               <div>
@@ -946,7 +950,7 @@ function App() {
                 value={filterCategory}
                 onChange={event => setFilterCategory(event.target.value)}
               >
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'].map(cat => (
+                {['All', 'School', ...HOSTEL_CATEGORIES].map(cat => (
                   <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
                 ))}
               </select>
@@ -1107,9 +1111,13 @@ function App() {
             <div className="completed-category-filter">
               <label htmlFor="completed-category-filter-select">Filter completed by category</label>
               <select id="completed-category-filter-select" value={completedFilterCategory} onChange={event => setCompletedFilterCategory(event.target.value)}>
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'].map(cat => (
-                  <option key={cat} value={cat}>{cat === 'All' ? 'All categories' : cat}</option>
-                ))}
+                <option value="All">All categories</option>
+                <option value="School">School</option>
+                <optgroup label="Hostel">
+                  {HOSTEL_CATEGORIES.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 
@@ -1209,7 +1217,7 @@ function App() {
                 style={inputStyle}
               >
                 <option value="Completed">Completed (all categories)</option>
-                {['All', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'].map(category => (
+                {['All', 'School', ...HOSTEL_CATEGORIES].map(category => (
                   <option key={category} value={category}>{category === 'All' ? 'All categories' : category}</option>
                 ))}
               </select>

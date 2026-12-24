@@ -74,6 +74,10 @@ exports.createRequest = async (req, res) => {
     if (!['Medium', 'High', 'Urgent'].includes(urgencyLevel)) {
       return res.status(400).json({ success: false, error: 'A valid urgency level is required.' });
     }
+    const validCategories = ['School', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
+    if (!validCategories.includes(category)) {
+      return res.status(400).json({ success: false, error: 'A valid category is required.' });
+    }
     
     const files = req.files || {};
     const photo = getUploadedFileUrl(files.photo?.[0]);
@@ -206,7 +210,7 @@ exports.deleteRequestsByStatus = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid request status.' });
     }
 
-    const validCategories = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
+    const validCategories = ['School', 'Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
     const { category } = req.query;
     if (category !== undefined && category !== 'All' && !validCategories.includes(category)) {
       return res.status(400).json({ success: false, error: 'Invalid request category.' });
