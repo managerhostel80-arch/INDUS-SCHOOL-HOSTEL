@@ -11,8 +11,11 @@ const PushSubscription = require('../models/PushSubscription');
 const { resolveServiceAccountCredentials } = require('../utils/googleServiceAccount');
 
 const BACKUP_FORMAT = 'indus-hostel-maintenance-backup';
+const GROUP_BACKUP_FORMAT = 'indus-hostel-maintenance-group-backup';
 const DRIVE_BACKUP_PREFIX = 'hostel-maintenance-backup-';
+const MONTHLY_BACKUP_PREFIX = 'hostel-maintenance-';
 const MAX_BACKUP_SIZE = 50 * 1024 * 1024;
+const BACKUP_GROUPS = ['School', 'Hostel'];
 const LOCAL_BACKUP_DIRECTORY = path.resolve(
   __dirname,
   '..',
@@ -100,6 +103,162 @@ const createBackup = async () => {
   };
 };
 
+const groupRequestFilter = categoryGroup => categoryGroup === 'School'
+  ? {
+    $or: [
+      { categoryGroup: 'School' },
+      { categoryGroup: { $exists: false }, category: 'School' }
+    ]
+  }
+  : {
+    $or: [
+      { categoryGroup: 'Hostel' },
+      { categoryGroup: { $exists: false }, category: { $ne: 'School' } }
+    ]
+  };
+
+const monthlyBackupFilename = (categoryGroup, month) =>
+  `${MONTHLY_BACKUP_PREFIX}${categoryGroup.toLowerCase()}-monthly-${month}.json`;
+
+const getCurrentBackupMonth = () => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit'
+  }).formatToParts(new Date());
+  const year = parts.find(part => part.type === 'year')?.value;
+  const month = parts.find(part => part.type === 'month')?.value;
+  return `${year}-${month}`;
+};
+
+const getMonthlyBackupPath = (categoryGroup, month) => {
+  if (!BACKUP_GROUPS.includes(categoryGroup) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return null;
+  }
+  return path.join(LOCAL_BACKUP_DIRECTORY, monthlyBackupFilename(categoryGroup, month));
+};
+
+const createGroupBackup = async categoryGroup => {
+  const requests = await MaintenanceRequest.find(groupRequestFilter(categoryGroup)).lean();
+  return {
+    format: GROUP_BACKUP_FORMAT,
+    version: 1,
+    categoryGroup,
+    exportedAt: new Date().toISOString(),
+    requests: requests.map(request => ({
+      ...request,
+      categoryGroup: request.categoryGroup || categoryGroup
+    }))
+  };
+};
+
+const validateGroupBackup = async (backup, expectedGroup) => {
+  if (
+    !backup ||
+    backup.format !== GROUP_BACKUP_FORMAT ||
+    backup.version !== 1 ||
+    backup.categoryGroup !== expectedGroup ||
+    !Array.isArray(backup.requests)
+  ) {
+    throw new Error(`This is not a valid ${expectedGroup} monthly backup.`);
+  }
+
+  const requestIds = new Set();
+  const documentIds = new Set();
+  for (const record of backup.requests) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      throw new Error('The backup contains an invalid request.');
+    }
+    const recordGroup = record.categoryGroup || (record.category === 'School' ? 'School' : 'Hostel');
+    if (recordGroup !== expectedGroup) {
+      throw new Error(`The backup contains a request outside the ${expectedGroup} category.`);
+    }
+    for (const [field, values] of [['requestId', requestIds], ['_id', documentIds]]) {
+      if (record[field] === undefined || record[field] === null) continue;
+      const value = String(record[field]);
+      if (values.has(value)) {
+        throw new Error(`The backup contains duplicate ${field} values.`);
+      }
+      values.add(value);
+    }
+    await new MaintenanceRequest(record).validate();
+  }
+};
+
+const ensureMonthlyGroupBackup = async (categoryGroup, month) => {
+  const backupPath = getMonthlyBackupPath(categoryGroup, month);
+  if (!backupPath) throw new Error('A valid category and month are required for a monthly backup.');
+
+  try {
+    const existingBackup = JSON.parse(await fs.readFile(backupPath, 'utf8'));
+    await validateGroupBackup(existingBackup, categoryGroup);
+    return {
+      categoryGroup,
+      month,
+      filename: path.basename(backupPath),
+      createdAt: existingBackup.exportedAt,
+      alreadyExists: true
+    };
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  const backup = await createGroupBackup(categoryGroup);
+  const temporaryPath = `${backupPath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    await fs.writeFile(temporaryPath, `${JSON.stringify(backup, null, 2)}\n`, {
+      encoding: 'utf8',
+      flag: 'wx',
+      mode: 0o600
+    });
+    await fs.rename(temporaryPath, backupPath);
+  } catch (error) {
+    try {
+      await fs.unlink(temporaryPath);
+    } catch (cleanupError) {
+      if (cleanupError.code !== 'ENOENT') {
+        console.error('Could not remove temporary monthly backup file:', cleanupError);
+      }
+    }
+    throw error;
+  }
+
+  return {
+    categoryGroup,
+    month,
+    filename: path.basename(backupPath),
+    createdAt: backup.exportedAt,
+    alreadyExists: false
+  };
+};
+
+const createMonthlyGroupBackups = async () => {
+  await fs.mkdir(LOCAL_BACKUP_DIRECTORY, { recursive: true });
+  const month = getCurrentBackupMonth();
+  return Promise.all(BACKUP_GROUPS.map(categoryGroup => ensureMonthlyGroupBackup(categoryGroup, month)));
+};
+
+const listMonthlyGroupBackups = async () => {
+  await fs.mkdir(LOCAL_BACKUP_DIRECTORY, { recursive: true });
+  const filenames = await fs.readdir(LOCAL_BACKUP_DIRECTORY);
+  const backups = await Promise.all(filenames.map(async filename => {
+    const match = filename.match(/^hostel-maintenance-(school|hostel)-monthly-(\d{4}-(?:0[1-9]|1[0-2]))\.json$/);
+    if (!match) return null;
+    const stats = await fs.stat(path.join(LOCAL_BACKUP_DIRECTORY, filename));
+    return {
+      categoryGroup: match[1] === 'school' ? 'School' : 'Hostel',
+      month: match[2],
+      filename,
+      size: stats.size,
+      createdAt: stats.mtime.toISOString()
+    };
+  }));
+  return backups
+    .filter(Boolean)
+    .sort((left, right) => right.month.localeCompare(left.month) || left.categoryGroup.localeCompare(right.categoryGroup));
+};
+
+
 const getGoogleDrive = () => {
   const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
 
@@ -162,48 +321,14 @@ const startMonthlyBackupScheduler = () => {
   const run = async () => {
     let shouldRunNextMonth = false;
     try {
-      await fs.mkdir(LOCAL_BACKUP_DIRECTORY, { recursive: true });
-
-      const month = new Date().toISOString().slice(0, 7);
-      const filename = `${DRIVE_BACKUP_PREFIX}monthly-${month}.json`;
-      const backupPath = path.join(LOCAL_BACKUP_DIRECTORY, filename);
-      try {
-        const existingBackup = JSON.parse(await fs.readFile(backupPath, 'utf8'));
-        if (
-          existingBackup.format !== BACKUP_FORMAT ||
-          existingBackup.version !== 1 ||
-          !existingBackup.collections ||
-          Object.keys(backupModels).some(name => !Array.isArray(existingBackup.collections[name]))
-        ) {
-          throw new Error(`The existing monthly backup is invalid: ${backupPath}`);
-        }
-        console.log(`Monthly database backup already exists for ${month}:`, backupPath);
-        shouldRunNextMonth = true;
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-
-        const backup = await createBackup();
-        const temporaryPath = `${backupPath}.${process.pid}.${Date.now()}.tmp`;
-        try {
-          await fs.writeFile(temporaryPath, `${JSON.stringify(backup, null, 2)}\n`, {
-            encoding: 'utf8',
-            flag: 'wx',
-            mode: 0o600
-          });
-          await fs.rename(temporaryPath, backupPath);
-        } catch (backupError) {
-          try {
-            await fs.unlink(temporaryPath);
-          } catch (cleanupError) {
-            if (cleanupError.code !== 'ENOENT') {
-              console.error('Could not remove temporary monthly backup file:', cleanupError);
-            }
-          }
-          throw backupError;
-        }
-        console.log('Monthly database backup saved to local disk:', backupPath);
-        shouldRunNextMonth = true;
-      }
+      const backups = await createMonthlyGroupBackups();
+      backups.forEach(backup => {
+        console.log(
+          `Monthly ${backup.categoryGroup} backup ${backup.alreadyExists ? 'already exists' : 'saved'} for ${backup.month}:`,
+          path.join(LOCAL_BACKUP_DIRECTORY, backup.filename)
+        );
+      });
+      shouldRunNextMonth = true;
     } catch (error) {
       console.error('Monthly local database backup failed:', error);
     }
@@ -291,6 +416,63 @@ const restoreDatabaseBackup = async backup => {
 };
 
 // GET database stats (total requests and team members count)
+const restoreGroupBackup = async (backup, categoryGroup) => {
+  try {
+    await validateGroupBackup(backup, categoryGroup);
+  } catch (error) {
+    return { status: 400, body: { success: false, error: error.message || 'This group backup is not valid.' } };
+  }
+
+  const filter = groupRequestFilter(categoryGroup);
+  let previousRequests;
+  try {
+    previousRequests = await MaintenanceRequest.find(filter).lean();
+  } catch {
+    return { status: 500, body: { success: false, error: 'Could not read existing requests before restoring.' } };
+  }
+
+  try {
+    await MaintenanceRequest.deleteMany(filter);
+    if (backup.requests.length > 0) {
+      await MaintenanceRequest.insertMany(
+        backup.requests.map(request => ({
+          ...request,
+          categoryGroup: request.categoryGroup || categoryGroup
+        })),
+        { ordered: true }
+      );
+    }
+  } catch (restoreError) {
+    try {
+      await MaintenanceRequest.deleteMany(filter);
+      if (previousRequests.length > 0) {
+        await MaintenanceRequest.insertMany(previousRequests, { ordered: true });
+      }
+    } catch (rollbackError) {
+      console.error(`${categoryGroup} backup restore failed and rollback was incomplete:`, rollbackError);
+      return {
+        status: 500,
+        body: {
+          success: false,
+          error: 'Restore failed and previous requests could not be fully recovered. Check the server logs immediately.'
+        }
+      };
+    }
+    console.error(`${categoryGroup} backup restore failed; previous requests were restored:`, restoreError);
+    return { status: 500, body: { success: false, error: 'Restore failed. Previous requests were restored.' } };
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      message: `${categoryGroup} backup restored successfully.`,
+      stats: { requests: backup.requests.length }
+    }
+  };
+};
+
+
 router.get('/stats', async (req, res) => {
   try {
     const requestsCount = await MaintenanceRequest.countDocuments();
@@ -327,6 +509,83 @@ router.get('/backup', requireBackupKey, async (req, res) => {
 });
 
 // Replace application data with a validated backup.
+router.get('/backup/monthly', requireBackupKey, async (req, res) => {
+  try {
+    const backups = await listMonthlyGroupBackups();
+    return res.json({ success: true, backups });
+  } catch (error) {
+    console.error('Could not list monthly local backups:', error);
+    return res.status(500).json({ success: false, error: 'Could not list monthly local backups.' });
+  }
+});
+
+router.post('/backup/monthly/create', requireBackupKey, async (req, res) => {
+  try {
+    await createMonthlyGroupBackups();
+    const backups = await listMonthlyGroupBackups();
+    return res.json({
+      success: true,
+      message: 'Current-month School and Hostel backups are ready on the server disk.',
+      backups
+    });
+  } catch (error) {
+    console.error('Could not create current-month local backups:', error);
+    return res.status(500).json({ success: false, error: 'Could not create current-month local backups.' });
+  }
+});
+
+router.get('/backup/monthly/:categoryGroup/:month', requireBackupKey, async (req, res) => {
+  const { categoryGroup, month } = req.params;
+  const backupPath = getMonthlyBackupPath(categoryGroup, month);
+  if (!backupPath) {
+    return res.status(400).json({ success: false, error: 'Choose a valid backup group and month.' });
+  }
+
+  try {
+    const contents = await fs.readFile(backupPath);
+    res.set({
+      'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="${path.basename(backupPath)}"`,
+      'Content-Type': 'application/json'
+    });
+    return res.send(contents);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return res.status(404).json({ success: false, error: 'The selected monthly backup was not found on the server disk.' });
+    }
+    console.error('Could not download monthly local backup:', error);
+    return res.status(500).json({ success: false, error: 'Could not download the selected monthly backup.' });
+  }
+});
+
+router.post('/backup/monthly/:categoryGroup/:month/restore', requireBackupKey, async (req, res) => {
+  const { categoryGroup, month } = req.params;
+  const backupPath = getMonthlyBackupPath(categoryGroup, month);
+  if (!backupPath) {
+    return res.status(400).json({ success: false, error: 'Choose a valid backup group and month.' });
+  }
+
+  try {
+    const stats = await fs.stat(backupPath);
+    if (stats.size > MAX_BACKUP_SIZE) {
+      return res.status(413).json({ success: false, error: 'The selected monthly backup exceeds the 50 MB restore limit.' });
+    }
+    const backup = JSON.parse(await fs.readFile(backupPath, 'utf8'));
+    const result = await restoreGroupBackup(backup, categoryGroup);
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return res.status(404).json({ success: false, error: 'The selected monthly backup was not found on the server disk.' });
+    }
+    if (error instanceof SyntaxError) {
+      return res.status(400).json({ success: false, error: 'The selected monthly backup is not valid JSON.' });
+    }
+    console.error('Could not restore monthly local backup:', error);
+    return res.status(500).json({ success: false, error: 'Could not restore the selected monthly backup.' });
+  }
+});
+
+
 router.post('/backup/restore', requireBackupKey, async (req, res) => {
   const result = await restoreDatabaseBackup(req.body);
   return res.status(result.status).json(result.body);

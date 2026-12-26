@@ -4,6 +4,7 @@ import './App.css';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://indus-school-hostel.onrender.com').replace(/\/+$/, '');
 const MAX_MEDIA_SIZE = 20 * 1024 * 1024;
 const BLOCKED_NOTIFICATION_MESSAGE = 'Notifications are blocked on this device. In Chrome, open Settings > Site settings > Notifications and allow this site. For an installed shortcut, also check Android Settings > Apps > Hostel 360 > Notifications. Reopen the app and tap Enable notifications again.';
+const SUPPORTED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 const SCHOOL_CATEGORIES = ['Sumeru House', 'Nilagiri House', 'Aravalli House', 'Kailash House', 'Himadri House', 'Vindya House', 'Sahyadri House'];
 const HOSTEL_CATEGORIES = ['Electrical', 'Plumbing', 'Civil/Tile', 'AC', 'Carpentry', 'Cleaning', 'Pest Control', 'Sick Room', 'Dining Hall', 'Dormitory', 'Others'];
 
@@ -132,7 +133,8 @@ function App() {
     reportedByMobile: '',
     reportedAt: '',
     urgencyLevel: 'Medium',
-    photo: null
+    photo: null,
+    video: null
   });
 
   const [completionData, setCompletionData] = useState({});
@@ -153,8 +155,10 @@ function App() {
   const [backupKey, setBackupKey] = useState('');
   const [backupStatus, setBackupStatus] = useState('');
   const [isHandlingBackup, setIsHandlingBackup] = useState(false);
+  const [monthlyBackups, setMonthlyBackups] = useState([]);
   const cameraVideoRef = useRef(null);
   const reportCameraSessionRef = useRef(0);
+  const reportVideoInputRef = useRef(null);
   const completionCameraVideoRef = useRef(null);
   const completionRecorderRef = useRef(null);
   const completionCameraSessionRef = useRef(0);
@@ -382,7 +386,8 @@ function App() {
       }
       setSubmittedRequest(result.data);
       setActiveTab('success-screen');
-      setFormData({ categoryGroup: 'Hostel', category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null });
+      setFormData({ categoryGroup: 'Hostel', category: 'Electrical', location: '', problemDescription: '', reportedByName: '', reportedByMobile: '', reportedAt: '', urgencyLevel: 'Medium', photo: null, video: null });
+      if (reportVideoInputRef.current) reportVideoInputRef.current.value = '';
       await fetchData();
     } catch (err) {
       console.error('Submission error:', err);
@@ -390,6 +395,23 @@ function App() {
     } finally {
       setIsSubmittingReport(false);
     }
+  };
+
+  const handleReportVideoChange = (event) => {
+    const video = event.target.files?.[0] || null;
+    if (video && !SUPPORTED_VIDEO_TYPES.includes(video.type)) {
+      setReportError('Choose an MP4, WebM, or MOV video.');
+      event.target.value = '';
+      return;
+    }
+    if (video && video.size > MAX_MEDIA_SIZE) {
+      setReportError('Videos must be 20 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+
+    setReportError('');
+    setFormData(previous => ({ ...previous, video }));
   };
 
   const startReportCamera = async () => {
@@ -666,11 +688,16 @@ function App() {
         return;
       }
       const extension = type === 'video/mp4' ? 'mp4' : 'webm';
-      const video = new File([blob], `completion-${Date.now()}.${extension}`, { type });
-      setCompletionData(previous => ({
-        ...previous,
-        [requestId]: { ...(previous[requestId] || {}), completionVideo: video }
-      }));
+      const filePrefix = requestId === 'report' ? 'complaint' : 'completion';
+      const video = new File([blob], `${filePrefix}-${Date.now()}.${extension}`, { type });
+      if (requestId === 'report') {
+        setFormData(previous => ({ ...previous, video }));
+      } else {
+        setCompletionData(previous => ({
+          ...previous,
+          [requestId]: { ...(previous[requestId] || {}), completionVideo: video }
+        }));
+      }
       closeCompletionCamera();
     };
 
@@ -691,7 +718,12 @@ function App() {
   };
 
   useEffect(() => {
-    if (activeTab !== 'electrician-in-progress' && completionCameraRequestId) {
+    if (
+      completionCameraRequestId &&
+      (completionCameraRequestId === 'report'
+        ? activeTab !== 'report'
+        : activeTab !== 'electrician-in-progress')
+    ) {
       closeCompletionCamera();
     }
   }, [activeTab, completionCameraRequestId, closeCompletionCamera]);
@@ -793,6 +825,125 @@ function App() {
       setBackupStatus('Backup downloaded to your browser’s downloads folder.');
     } catch (error) {
       setBackupStatus(error.message || 'Could not reach the server.');
+    } finally {
+      setIsHandlingBackup(false);
+    }
+  };
+
+  const handleLoadMonthlyBackups = async () => {
+    if (!backupKey.trim()) {
+      setBackupStatus('Enter the server backup key first.');
+      return;
+    }
+
+    setIsHandlingBackup(true);
+    setBackupStatus('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/db/backup/monthly`, {
+        headers: { 'x-backup-key': backupKey }
+      });
+      const result = await readApiJson(response, 'Could not load monthly backups');
+      if (!response.ok || !result?.success || !Array.isArray(result.backups)) {
+        throw new Error(result?.error || 'Could not load monthly backups.');
+      }
+      setMonthlyBackups(result.backups);
+      setBackupStatus('Monthly local backups loaded.');
+    } catch (error) {
+      setBackupStatus(error.message || 'Could not load monthly backups.');
+    } finally {
+      setIsHandlingBackup(false);
+    }
+  };
+
+  const handleCreateMonthlyBackups = async () => {
+    if (!backupKey.trim()) {
+      setBackupStatus('Enter the server backup key first.');
+      return;
+    }
+
+    setIsHandlingBackup(true);
+    setBackupStatus('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/db/backup/monthly/create`, {
+        method: 'POST',
+        headers: { 'x-backup-key': backupKey }
+      });
+      const result = await readApiJson(response, 'Could not create monthly backups');
+      if (!response.ok || !result?.success || !Array.isArray(result.backups)) {
+        throw new Error(result?.error || 'Could not create monthly backups.');
+      }
+      setMonthlyBackups(result.backups);
+      setBackupStatus(result.message || 'Current-month School and Hostel backups are ready on the server disk.');
+    } catch (error) {
+      setBackupStatus(error.message || 'Could not create monthly backups.');
+    } finally {
+      setIsHandlingBackup(false);
+    }
+  };
+
+  const handleDownloadMonthlyBackup = async backup => {
+    if (!backupKey.trim()) {
+      setBackupStatus('Enter the server backup key first.');
+      return;
+    }
+
+    setIsHandlingBackup(true);
+    setBackupStatus('');
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/db/backup/monthly/${encodeURIComponent(backup.categoryGroup)}/${encodeURIComponent(backup.month)}`,
+        { headers: { 'x-backup-key': backupKey } }
+      );
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || 'Could not download the selected monthly backup.');
+      }
+
+      const objectUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = backup.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setBackupStatus(`${backup.categoryGroup} backup for ${backup.month} downloaded.`);
+    } catch (error) {
+      setBackupStatus(error.message || 'Could not download the selected monthly backup.');
+    } finally {
+      setIsHandlingBackup(false);
+    }
+  };
+
+  const handleRestoreMonthlyBackup = async backup => {
+    if (!backupKey.trim()) {
+      setBackupStatus('Enter the server backup key first.');
+      return;
+    }
+    const confirmed = window.confirm(
+      `Restore the ${backup.categoryGroup} backup for ${backup.month}? This replaces only ${backup.categoryGroup} requests. The other category and shared admin data will remain unchanged.`
+    );
+    if (!confirmed) return;
+
+    setIsHandlingBackup(true);
+    setBackupStatus('');
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/db/backup/monthly/${encodeURIComponent(backup.categoryGroup)}/${encodeURIComponent(backup.month)}/restore`,
+        {
+          method: 'POST',
+          headers: { 'x-backup-key': backupKey }
+        }
+      );
+      const result = await readApiJson(response, 'Could not restore the selected monthly backup');
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not restore the selected monthly backup.');
+      }
+
+      setBackupStatus(result.message || `${backup.categoryGroup} backup restored successfully.`);
+      await fetchData();
+    } catch (error) {
+      setBackupStatus(error.message || 'Could not restore the selected monthly backup.');
     } finally {
       setIsHandlingBackup(false);
     }
@@ -1244,6 +1395,50 @@ function App() {
                 )}
                 {cameraError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{cameraError}</p>}
               </div>
+              <div>
+                <label htmlFor="report-video-input" style={{ fontWeight: 'bold' }}>Video (Optional)</label>
+                <button
+                  type="button"
+                  onClick={() => startCompletionCamera('report', 'video')}
+                  disabled={Boolean(completionCameraRequestId && completionCameraRequestId !== 'report')}
+                  style={{ width: '100%', padding: '7px', marginTop: '6px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', cursor: completionCameraRequestId && completionCameraRequestId !== 'report' ? 'not-allowed' : 'pointer' }}
+                >
+                  Record Video with Camera
+                </button>
+                {completionCameraRequestId === 'report' && !completionCameraStream && completionCameraError && (
+                  <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '12px' }}>{completionCameraError}</p>
+                )}
+                <input
+                  id="report-video-input"
+                  ref={reportVideoInputRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  capture="environment"
+                  onChange={handleReportVideoChange}
+                  style={{ ...inputStyle, marginTop: '6px' }}
+                />
+                <p style={{ margin: '3px 0', color: '#6c757d', fontSize: '12px' }}>
+                  You can attach a video, record one with your device, or submit a photo and video together. MP4, WebM, or MOV; max 20 MB.
+                </p>
+                {formData.video && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <p style={{ margin: '2px 0 6px', color: '#198754', fontSize: '12px', fontWeight: 'bold', overflowWrap: 'anywhere' }}>
+                      ✓ Video attached: {formData.video.name}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData(previous => ({ ...previous, video: null }));
+                        setReportError('');
+                        if (reportVideoInputRef.current) reportVideoInputRef.current.value = '';
+                      }}
+                      style={{ padding: '4px 8px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
               {reportError && <p role="alert" style={{ margin: '4px 0 0', color: '#b02a37', fontSize: '14px' }}>{reportError}</p>}
               <button type="submit" disabled={isSubmittingReport || !formData.category} aria-busy={isSubmittingReport} style={{ padding: '10px', background: isSubmittingReport || !formData.category ? '#6c757d' : '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '6px', cursor: isSubmittingReport ? 'wait' : 'pointer' }}>
                 {isSubmittingReport ? 'Submitting...' : 'Submit'}
@@ -1279,6 +1474,61 @@ function App() {
                     style={{ flex: 1, padding: '12px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
                   >
                     Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {completionCameraRequestId === 'report' && completionCameraStream && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="report-video-camera-title"
+                style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0, 0, 0, 0.88)', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: '16px', boxSizing: 'border-box' }}
+              >
+                <h3 id="report-video-camera-title" style={{ color: 'white', margin: '0 0 12px' }}>Record Complaint Video</h3>
+                <video
+                  ref={completionCameraVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  aria-label="Live video recording preview"
+                  style={{ width: '100%', maxWidth: '640px', maxHeight: '65vh', objectFit: 'contain', background: '#111', borderRadius: '8px' }}
+                />
+                {completionCameraError && <p role="alert" style={{ color: 'white', textAlign: 'center' }}>{completionCameraError}</p>}
+                <div role="group" aria-label="Choose camera" style={{ display: 'flex', gap: '8px', marginTop: '12px', width: '100%', maxWidth: '640px' }}>
+                  <button
+                    type="button"
+                    aria-pressed={completionCameraFacingMode === 'environment'}
+                    disabled={isRecordingCompletionVideo}
+                    onClick={() => switchCompletionCamera('environment')}
+                    style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'environment' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
+                  >
+                    Back Camera
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={completionCameraFacingMode === 'user'}
+                    disabled={isRecordingCompletionVideo}
+                    onClick={() => switchCompletionCamera('user')}
+                    style={{ flex: 1, padding: '9px', background: completionCameraFacingMode === 'user' ? '#0d6efd' : '#495057', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: isRecordingCompletionVideo ? 'not-allowed' : 'pointer' }}
+                  >
+                    Front Camera
+                  </button>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', marginTop: '14px', width: '100%', maxWidth: '640px' }}>
+                  <button
+                    type="button"
+                    onClick={isRecordingCompletionVideo ? stopCompletionVideoRecording : startCompletionVideoRecording}
+                    style={{ flex: 1, padding: '12px', background: isRecordingCompletionVideo ? '#dc3545' : '#198754', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    {isRecordingCompletionVideo ? 'Stop Recording' : 'Start Recording'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeCompletionCamera}
+                    style={{ flex: 1, padding: '12px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    {isRecordingCompletionVideo ? 'Discard and Close' : 'Cancel'}
                   </button>
                 </div>
               </div>
@@ -1694,7 +1944,65 @@ function App() {
               >
                 Restore Backup
               </button>
-              {backupStatus && <p role="status" style={{ margin: '8px 0 0', color: backupStatus.includes('successfully') || backupStatus.includes('downloaded') ? '#198754' : '#b02a37' }}>{backupStatus}</p>}
+              {backupStatus && <p role="status" style={{ margin: '8px 0 0', color: backupStatus.includes('successfully') || backupStatus.includes('downloaded') || backupStatus.includes('loaded') || backupStatus.includes('ready') ? '#198754' : '#b02a37' }}>{backupStatus}</p>}
+            </section>
+            <section aria-labelledby="monthly-local-backups-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #b6d4fe', borderRadius: '6px' }}>
+              <h4 id="monthly-local-backups-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Monthly School &amp; Hostel Backups</h4>
+              <p style={{ margin: '6px 0', color: '#555' }}>
+                Automatic monthly backups are saved on the server disk as separate School and Hostel JSON files. On Render, configure a persistent disk and DB_BACKUP_DIRECTORY to keep them after restarts. Download saves a copy to this device.
+              </p>
+              <button
+                type="button"
+                onClick={handleCreateMonthlyBackups}
+                disabled={isHandlingBackup}
+                style={{ width: '100%', padding: '10px', background: '#0d6efd', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '4px', opacity: isHandlingBackup ? 0.7 : 1 }}
+              >
+                {isHandlingBackup ? 'Working...' : 'Create Current-Month Backups'}
+              </button>
+              <button
+                type="button"
+                onClick={handleLoadMonthlyBackups}
+                disabled={isHandlingBackup}
+                style={{ width: '100%', padding: '10px', background: '#495057', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', marginTop: '8px', opacity: isHandlingBackup ? 0.7 : 1 }}
+              >
+                Refresh Monthly Backup List
+              </button>
+              {['School', 'Hostel'].map(categoryGroup => {
+                const groupBackups = monthlyBackups.filter(backup => backup.categoryGroup === categoryGroup);
+                return (
+                  <div key={categoryGroup} style={{ marginTop: '14px' }}>
+                    <h5 style={{ margin: '0 0 6px', color: categoryGroup === 'School' ? '#4f46e5' : '#059669' }}>
+                      {categoryGroup} Backups
+                    </h5>
+                    {groupBackups.length === 0 ? (
+                      <p style={{ margin: '4px 0', color: '#6c757d' }}>No monthly {categoryGroup.toLowerCase()} backups listed. Create or refresh the list.</p>
+                    ) : groupBackups.map(backup => (
+                      <div key={`${backup.categoryGroup}-${backup.month}`} style={{ marginTop: '6px', padding: '8px', border: '1px solid #dee2e6', borderRadius: '4px' }}>
+                        <strong>{backup.month}</strong>
+                        <code style={{ display: 'block', margin: '4px 0 8px', overflowWrap: 'anywhere' }}>{backup.filename}</code>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadMonthlyBackup(backup)}
+                            disabled={isHandlingBackup}
+                            style={{ flex: 1, padding: '8px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', opacity: isHandlingBackup ? 0.7 : 1 }}
+                          >
+                            Download
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreMonthlyBackup(backup)}
+                            disabled={isHandlingBackup}
+                            style={{ flex: 1, padding: '8px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', opacity: isHandlingBackup ? 0.7 : 1 }}
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
             </section>
             <section aria-labelledby="delete-completed-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #f1aeb5', borderRadius: '6px' }}>
               <h4 id="delete-completed-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Delete Completed Complaints</h4>
