@@ -1923,7 +1923,7 @@ function App() {
             <p>Requests: <b>{dbStats.requests}</b></p>
             <section aria-labelledby="database-backup-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #b6d4fe', borderRadius: '6px' }}>
               <h4 id="database-backup-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Database Backup</h4>
-              <label htmlFor="database-backup-key" style={{ display: 'block', marginBottom: '4px' }}>Server backup key</label>
+              <label htmlFor="database-backup-key" style={{ display: 'block', marginBottom: '4px' }}>KEY</label>
               <input
                 id="database-backup-key"
                 type={isBackupKeyVisible ? 'text' : 'password'}
