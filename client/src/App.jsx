@@ -153,6 +153,7 @@ function App() {
   const [completionCameraFacingMode, setCompletionCameraFacingMode] = useState('environment');
   const [isRecordingCompletionVideo, setIsRecordingCompletionVideo] = useState(false);
   const [backupKey, setBackupKey] = useState('');
+  const [isBackupKeyVisible, setIsBackupKeyVisible] = useState(false);
   const [backupStatus, setBackupStatus] = useState('');
   const [isHandlingBackup, setIsHandlingBackup] = useState(false);
   const [monthlyBackups, setMonthlyBackups] = useState([]);
@@ -827,6 +828,25 @@ function App() {
       setBackupStatus(error.message || 'Could not reach the server.');
     } finally {
       setIsHandlingBackup(false);
+    }
+  };
+
+  const handleCopyBackupKey = async () => {
+    if (!backupKey) {
+      setBackupStatus('Enter the server backup key first.');
+      return;
+    }
+    if (!navigator.clipboard?.writeText) {
+      setBackupStatus('Clipboard access is unavailable. Check browser permissions and use HTTPS.');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(backupKey);
+      setBackupStatus('Backup key copied to clipboard.');
+    } catch (error) {
+      console.error('Unable to copy the backup key:', error);
+      setBackupStatus('Could not copy the backup key. Check browser clipboard permissions.');
     }
   };
 
@@ -1906,14 +1926,32 @@ function App() {
               <label htmlFor="database-backup-key" style={{ display: 'block', marginBottom: '4px' }}>Server backup key</label>
               <input
                 id="database-backup-key"
-                type="password"
+                type={isBackupKeyVisible ? 'text' : 'password'}
                 autoComplete="new-password"
                 value={backupKey}
                 onChange={event => setBackupKey(event.target.value)}
                 style={inputStyle}
               />
+              <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsBackupKeyVisible(visible => !visible)}
+                  aria-pressed={isBackupKeyVisible}
+                  style={{ flex: 1, padding: '9px', background: '#495057', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold' }}
+                >
+                  {isBackupKeyVisible ? 'Hide Key' : 'Show Key'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyBackupKey}
+                  disabled={!backupKey}
+                  style={{ flex: 1, padding: '9px', background: '#198754', color: 'white', border: 'none', borderRadius: '4px', fontWeight: 'bold', opacity: backupKey ? 1 : 0.6 }}
+                >
+                  Copy Key
+                </button>
+              </div>
               <p style={{ margin: '6px 0', color: '#555' }}>
-                Enter the DB_BACKUP_KEY configured on the server. Export downloads JSON records and media links; media files themselves are not included.
+                Enter the DB_BACKUP_KEY configured on the server. Keys are not saved in this app. Export downloads JSON records and media links; media files themselves are not included.
               </p>
               <button
                 type="button"
@@ -1944,7 +1982,7 @@ function App() {
               >
                 Restore Backup
               </button>
-              {backupStatus && <p role="status" style={{ margin: '8px 0 0', color: backupStatus.includes('successfully') || backupStatus.includes('downloaded') || backupStatus.includes('loaded') || backupStatus.includes('ready') ? '#198754' : '#b02a37' }}>{backupStatus}</p>}
+              {backupStatus && <p role="status" style={{ margin: '8px 0 0', color: backupStatus.includes('successfully') || backupStatus.includes('downloaded') || backupStatus.includes('loaded') || backupStatus.includes('ready') || backupStatus.includes('copied') ? '#198754' : '#b02a37' }}>{backupStatus}</p>}
             </section>
             <section aria-labelledby="monthly-local-backups-heading" style={{ marginTop: '16px', padding: '10px', border: '1px solid #b6d4fe', borderRadius: '6px' }}>
               <h4 id="monthly-local-backups-heading" style={{ margin: '0 0 8px', fontSize: '15px' }}>Monthly School &amp; Hostel Backups</h4>
